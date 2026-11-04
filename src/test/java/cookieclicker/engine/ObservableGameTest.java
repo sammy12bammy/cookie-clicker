@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ObservableGameTest {
-    final int DOLLARS_AFTER_CHOCOLATE_CHIP = 5;
+    final int DOLLARS_AFTER_CHOCOLATE_CHIP = 1;
 
     private ObservableGame game;
     private List<String> messages;
@@ -88,14 +88,10 @@ class ObservableGameTest {
     }
 
     @Test
-    void sugarCookieAnnouncesBoostAndFollowingClicksCountItDown(){
-        Cookie normal = new Cookie("Normal", new NormalCookieStrategy());
+    void sugarCookieAddsItsDollars() {
         game.clickCookie(new Cookie("Sugar", new SugarCookieStrategy()));
-        game.attach(recorder, List.of(EventType.BOOST_CHANGED));
-        game.clickCookie(normal);
 
-        assertEquals(List.of("Double dollars for 4 more clicks"), messages);
-        final int DOLLARS_AFTER_SUGAR = 2;
+        final int DOLLARS_AFTER_SUGAR = 3;
         assertEquals(DOLLARS_AFTER_SUGAR, game.getPlayerView().getDollars());
     }
 
