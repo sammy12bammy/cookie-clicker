@@ -4,7 +4,7 @@ import cookieclicker.model.Player;
 
 public class SugarCookieStrategy implements CookieStrategy {
 
-    private static final int DOLLARS = 3;
+    private static final int DOLLARS = 8;
 
     @Override
     public void onClick(Player player) {

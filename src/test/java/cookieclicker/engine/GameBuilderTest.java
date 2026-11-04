@@ -47,7 +47,7 @@ class GameBuilderTest {
     void defaultCookiesAreAllFourKinds() {
         Game game = new Game.GameBuilder().withDefaultCookies().build();
 
-        assertEquals(List.of("Normal", "Chocolate Chip", "Oatmeal Raisin", "Sugar"),
+        assertEquals(List.of("Normal", "Oatmeal Raisin", "Chocolate Chip", "Sugar"),
                 game.getCookies().stream().map(Cookie::getName).toList());
     }
 

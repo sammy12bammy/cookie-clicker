@@ -23,8 +23,10 @@ import java.util.Arrays;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 
 class CookieViewerTest {
@@ -52,12 +54,15 @@ class CookieViewerTest {
     }
 
     @Test
-    void windowHasAButtonForEachCookie() throws Exception {
+    void jarHasAButtonForEachCookieInUnlockOrder() throws Exception {
         newGame();
 
-        List<String> names = find(JButton.class).stream().map(JButton::getText).toList();
+        List<String> names = find(JButton.class).stream()
+                .map(JButton::getName)
+                .filter(name -> !CookieViewerWindow.CLICK_BUTTON_NAME.equals(name))
+                .toList();
 
-        assertEquals(List.of("Normal", "Chocolate Chip", "Oatmeal Raisin", "Sugar"), names);
+        assertEquals(List.of("Normal", "Oatmeal Raisin", "Chocolate Chip", "Sugar"), names);
     }
 
     @Test
@@ -65,7 +70,7 @@ class CookieViewerTest {
         newGame();
 
         for (JButton button : find(JButton.class)) {
-            assertNotNull(button.getIcon(), button.getText() + " has no icon");
+            assertNotNull(button.getIcon(), button.getName() + " has no icon");
         }
     }
 
@@ -77,23 +82,89 @@ class CookieViewerTest {
                 .build();
         flushEventQueue();
 
-        JButton button = find(JButton.class).getFirst();
-        assertEquals("Mystery", button.getText());
-        assertNull(button.getIcon());
+        JButton clickButton = button(CookieViewerWindow.CLICK_BUTTON_NAME);
+        assertEquals("Mystery", clickButton.getText());
+        assertNull(clickButton.getIcon());
     }
 
     @Test
-    void pressingAButtonClicksThatCookie() throws Exception {
+    void gameStartsWithNormalInUseAndTheRestUnavailable() throws Exception {
+        newGame();
+
+        assertEquals("Normal", button(CookieViewerWindow.CLICK_BUTTON_NAME).getText());
+        assertTrue(button("Normal").isEnabled());
+        assertTrue(button("Normal").getText().contains("In use"));
+        assertFalse(button("Oatmeal Raisin").isEnabled());
+        assertTrue(button("Oatmeal Raisin").getText().contains("Locked: $25"));
+        assertFalse(button("Chocolate Chip").isEnabled());
+        assertTrue(button("Chocolate Chip").getText().contains("Locked: $100"));
+        assertFalse(button("Sugar").isEnabled());
+        assertTrue(button("Sugar").getText().contains("Locked: $500"));
+    }
+
+    @Test
+    void pressingTheBigCookieClicksTheCurrentCookie() throws Exception {
         Game game = newGame();
-        JButton sugar = find(JButton.class).stream()
-                .filter(b -> b.getText().equals("Sugar")).findFirst().orElseThrow();
 
-        SwingUtilities.invokeAndWait(sugar::doClick);
-        flushEventQueue();
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
 
-        assertEquals(3, game.getPlayer().getDollars());
-        assertEquals("Dollars: 3", find(JLabel.class).getFirst().getText());
-        assertEquals("Clicked Sugar cookie\nDollars: 3\n", find(JTextArea.class).getFirst().getText());
+        assertEquals(1, game.getPlayer().getDollars());
+        assertEquals("Dollars: 1", find(JLabel.class).getFirst().getText());
+        assertEquals("Clicked Normal cookie\nDollars: 1\n", find(JTextArea.class).getFirst().getText());
+    }
+
+    @Test
+    void everyCookieThePlayerCanAffordUnlocksAtOnce() throws Exception {
+        Game game = newGame();
+        game.getPlayer().addDollars(99);
+
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+
+        assertTrue(button("Oatmeal Raisin").isEnabled());
+        assertTrue(button("Oatmeal Raisin").getText().contains("Buy for $25"));
+        assertTrue(button("Chocolate Chip").isEnabled());
+        assertTrue(button("Chocolate Chip").getText().contains("Buy for $100"));
+        assertFalse(button("Sugar").isEnabled());
+        assertTrue(button("Sugar").getText().contains("Locked: $500"));
+
+        press(button("Chocolate Chip"));
+
+        assertEquals("Chocolate Chip", button(CookieViewerWindow.CLICK_BUTTON_NAME).getText());
+        assertFalse(button("Oatmeal Raisin").isEnabled());
+        assertTrue(button("Oatmeal Raisin").getText().contains("Locked: $25"));
+    }
+
+    @Test
+    void aCookieCanBeBoughtOnceThePlayerCanAffordIt() throws Exception {
+        Game game = newGame();
+        game.getPlayer().addDollars(24);
+
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+        assertTrue(button("Oatmeal Raisin").isEnabled());
+
+        press(button("Oatmeal Raisin"));
+
+        assertEquals(0, game.getPlayer().getDollars());
+        assertEquals("Oatmeal Raisin", button(CookieViewerWindow.CLICK_BUTTON_NAME).getText());
+        assertTrue(button("Oatmeal Raisin").getText().contains("In use"));
+        assertTrue(button("Normal").getText().contains("Click to use"));
+        assertTrue(button("Chocolate Chip").getText().contains("Locked: $100"));
+
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+        assertEquals(2, game.getPlayer().getDollars());
+    }
+
+    @Test
+    void anOwnedCookieCanBeChosenAgainFromTheJar() throws Exception {
+        Game game = newGame();
+        game.getPlayer().addDollars(24);
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+        press(button("Oatmeal Raisin"));
+
+        press(button("Normal"));
+
+        assertEquals("Normal", button(CookieViewerWindow.CLICK_BUTTON_NAME).getText());
+        assertEquals("Normal", game.getPlayer().getCurrentCookie().getName());
     }
 
     // Turn off @Disabled to play by hand. The test keeps running until you close the window.
@@ -107,6 +178,15 @@ class CookieViewerTest {
         while (window.isDisplayable()) {
             Thread.sleep(200);
         }
+    }
+
+    private static JButton button(String name) {
+        return find(JButton.class).stream().filter(b -> name.equals(b.getName())).findFirst().orElseThrow();
+    }
+
+    private static void press(JButton button) throws Exception {
+        SwingUtilities.invokeAndWait(button::doClick);
+        flushEventQueue();
     }
 
     private static void flushEventQueue() throws Exception {

@@ -1,9 +1,12 @@
 package gameobservers.cookieviewer;
 
 import cookieclicker.engine.Game;
+import cookieclicker.model.Cookie;
+import cookieclicker.model.Player;
 import cookieclicker.observer.IGameObserver;
 
 import javax.swing.SwingUtilities;
+import java.util.List;
 
 class CookieObserver implements IGameObserver {
     private final Game game;
@@ -16,8 +19,11 @@ class CookieObserver implements IGameObserver {
 
     @Override
     public void update(String eventDescription) {
-        int dollars = game.getPlayer().getDollars();
-        SwingUtilities.invokeLater(() -> getWindow().show(dollars, eventDescription));
+        Player player = game.getPlayer();
+        int dollars = player.getDollars();
+        Cookie current = player.getCurrentCookie();
+        List<Cookie> owned = player.getOwnedCookies();
+        SwingUtilities.invokeLater(() -> getWindow().show(dollars, current, owned, eventDescription));
     }
 
     private CookieViewerWindow getWindow() {

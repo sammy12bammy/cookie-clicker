@@ -71,6 +71,27 @@ public class ObservableGame extends Game implements IGameSubject, IPlayerSubject
     }
 
     @Override
+    public boolean buyCookie(Cookie cookie) {
+        boolean bought = super.buyCookie(cookie);
+        if (bought) {
+            eventBus.postEvent(EventType.COOKIE_PURCHASED, "Bought " + cookie.getName() + " for $" + cookie.getPrice());
+            eventBus.postEvent(EventType.DOLLARS_CHANGED, "Dollars: " + getPlayer().getDollars());
+            eventBus.postEvent(EventType.CURRENT_COOKIE_CHANGED, "Current cookie: " + cookie.getName());
+        }
+        return bought;
+    }
+
+    @Override
+    public boolean selectCookie(Cookie cookie) {
+        Cookie before = getPlayer().getCurrentCookie();
+        boolean selected = super.selectCookie(cookie);
+        if (selected && cookie != before) {
+            eventBus.postEvent(EventType.CURRENT_COOKIE_CHANGED, "Current cookie: " + cookie.getName());
+        }
+        return selected;
+    }
+
+    @Override
     public void changeStrategy(Cookie cookie, CookieStrategy strategy) {
         super.changeStrategy(cookie, strategy);
         eventBus.postEvent(EventType.STRATEGY_CHANGED,

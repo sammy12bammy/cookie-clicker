@@ -1,6 +1,7 @@
 package cookieclicker.engine;
 
 import cookieclicker.model.Cookie;
+import cookieclicker.model.CookieJar;
 import cookieclicker.model.Player;
 import cookieclicker.observer.EventBus;
 import cookieclicker.observer.IGameObserver;
@@ -16,7 +17,7 @@ import java.util.List;
 public class Game {
 
     private final Player player;
-    private final List<Cookie> cookies;
+    private final CookieJar cookieJar;
 
     public Game(Player player) {
         this(player, List.of());
@@ -24,7 +25,12 @@ public class Game {
 
     public Game(Player player, List<Cookie> cookies) {
         this.player = player;
-        this.cookies = List.copyOf(cookies);
+        this.cookieJar = new CookieJar(cookies);
+        if (player.getOwnedCookies().isEmpty() && !cookies.isEmpty()) {
+            Cookie firstCookie = cookies.getFirst();   // the game starts with this one for free
+            player.addCookie(firstCookie);
+            player.setCurrentCookie(firstCookie);
+        }
     }
 
     public Player getPlayer() {
@@ -32,11 +38,40 @@ public class Game {
     }
 
     public List<Cookie> getCookies() {
-        return cookies;
+        return cookieJar.getCookies();
     }
 
     public void clickCookie(Cookie cookie) {
         cookie.doAction(player);
+    }
+
+    public void clickCurrentCookie() {
+        Cookie current = player.getCurrentCookie();
+        if (current == null) {
+            throw new IllegalStateException("The player has no current cookie");
+        }
+        clickCookie(current);
+    }
+
+    // Any cookie in the jar can be bought once the player has enough dollars for it. Returns false and
+    // changes nothing when they cannot afford it or already own it. The new cookie becomes the current one.
+    public boolean buyCookie(Cookie cookie) {
+        if (!cookieJar.contains(cookie) || player.owns(cookie) || player.getDollars() < cookie.getPrice()) {
+            return false;
+        }
+        player.subtractDollars(cookie.getPrice());
+        player.addCookie(cookie);
+        player.setCurrentCookie(cookie);
+        return true;
+    }
+
+    // Returns false and changes nothing when the player does not own the cookie.
+    public boolean selectCookie(Cookie cookie) {
+        if (!player.owns(cookie)) {
+            return false;
+        }
+        player.setCurrentCookie(cookie);
+        return true;
     }
 
     public void changeStrategy(Cookie cookie, CookieStrategy strategy) {
@@ -44,6 +79,10 @@ public class Game {
     }
 
     public static class GameBuilder {
+
+        private static final int OATMEAL_RAISIN_PRICE = 25;
+        private static final int CHOCOLATE_CHIP_PRICE = 100;
+        private static final int SUGAR_PRICE = 500;
 
         private Player player;
         private final List<Cookie> cookies = new ArrayList<>();
@@ -64,9 +103,9 @@ public class Game {
 
         public GameBuilder withDefaultCookies() {
             return withCookie(new Cookie("Normal", new NormalCookieStrategy()))
-                    .withCookie(new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy()))
-                    .withCookie(new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy()))
-                    .withCookie(new Cookie("Sugar", new SugarCookieStrategy()));
+                    .withCookie(new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy(), OATMEAL_RAISIN_PRICE))
+                    .withCookie(new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy(), CHOCOLATE_CHIP_PRICE))
+                    .withCookie(new Cookie("Sugar", new SugarCookieStrategy(), SUGAR_PRICE));
         }
 
         public GameBuilder observable() {

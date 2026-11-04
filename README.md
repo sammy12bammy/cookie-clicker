@@ -7,8 +7,17 @@
 
 ## Overview
 
-A Cookie Clicker style incremental game: the player clicks to earn cookies, spends them on
-generators (cursors, grandmas, farms, ...) and upgrades, and watches production compound over time.
+A Cookie Clicker style incremental game. The player starts with a Normal cookie and clicks it to earn
+dollars, then spends those dollars on better cookies from the cookie jar. A cookie unlocks as soon as the
+player has enough dollars for it. Only one cookie is in use at a time, and the player can switch between
+any cookies they own.
+
+| Cookie | Price | Dollars per click |
+|---|---:|---:|
+| Normal | Free | 1 |
+| Oatmeal Raisin | $25 | 2 |
+| Chocolate Chip | $100 | 4 |
+| Sugar | $500 | 8 |
 
 ## Assumptions
 
@@ -38,13 +47,13 @@ Five patterns are in the code today.
 ### Strategy
 
 * **Where:** `CookieStrategy` is the interface, with `NormalCookieStrategy`, `ChocolateChipCookieStrategy`, `OatmealRaisinCookieStrategy` and `SugarCookieStrategy`. `Cookie` holds one.
-* **How:** `Cookie.doAction(player)` calls `strategy.onClick(player)` and knows nothing about the concrete class. Normal adds $1, Chocolate Chip adds $1, Oatmeal adds $2, and Sugar adds 3.
+* **How:** `Cookie.doAction(player)` calls `strategy.onClick(player)` and knows nothing about the concrete class. Normal adds $1, Oatmeal Raisin adds $2, Chocolate Chip adds $4, and Sugar adds $8.
 * **Why:** a new kind of cookie is a new strategy class, with no change to `Cookie`. The strategy is passed in through the constructor, and `Cookie.setStrategy` swaps it while the game runs.
 
 ### Observer
 
 * **Where:** `IGameObserver` (observer) and `IGameSubject` (subject), with `EventBus` keeping the observer lists. `ObservableGame` extends `Game` and posts the events.
-* **How:** after a click, `ObservableGame` posts `COOKIE_CLICKED`, `DOLLARS_CHANGED` and `BOOST_CHANGED`. A strategy swap posts `STRATEGY_CHANGED`. Observers can subscribe to chosen event types or to `ALL`. They receive a status message and read the current state through the read-only `IPlayerView`.
+* **How:** after a click, `ObservableGame` posts `COOKIE_CLICKED`, `DOLLARS_CHANGED` and `BOOST_CHANGED`. A strategy swap posts `STRATEGY_CHANGED`. Buying a cookie posts `COOKIE_PURCHASED`, `DOLLARS_CHANGED` and `CURRENT_COOKIE_CHANGED`, and choosing a different cookie posts `CURRENT_COOKIE_CHANGED`. Observers can subscribe to chosen event types or to `ALL`. They receive a status message and read the current state through the read-only `IPlayerView`.
 * **Why:** the game logic never imports the UI. A Swing view, a logger or a test recorder all attach the same way. The design follows the observer setup from homework 8.
 
 ### Singleton
