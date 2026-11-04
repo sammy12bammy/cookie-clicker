@@ -37,8 +37,8 @@ Five patterns are in the code today.
 
 ### Strategy
 
-* **Where:** `CookieStrategy` is the interface, with `NormalCookieStrategy`, `ChocolateChipCookieStrategy`, `OatMealRasinCookieStrategy` and `SugerCookieStrategy`. `Cookie` holds one.
-* **How:** `Cookie.doAction(player)` calls `strategy.apply(player)` and knows nothing about the concrete class. Normal adds $1, Chocolate Chip adds $5, Oatmeal subtracts $5, and Sugar doubles earnings for the next 5 clicks.
+* **Where:** `CookieStrategy` is the interface, with `NormalCookieStrategy`, `ChocolateChipCookieStrategy`, `OatmealRaisinCookieStrategy` and `SugarCookieStrategy`. `Cookie` holds one.
+* **How:** `Cookie.doAction(player)` calls `strategy.onClick(player)` and knows nothing about the concrete class. Normal adds $1, Chocolate Chip adds $1, Oatmeal adds $2, and Sugar adds 3.
 * **Why:** a new kind of cookie is a new strategy class, with no change to `Cookie`. The strategy is passed in through the constructor, and `Cookie.setStrategy` swaps it while the game runs.
 
 ### Observer

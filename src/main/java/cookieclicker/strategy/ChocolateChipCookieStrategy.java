@@ -4,10 +4,10 @@ import cookieclicker.model.Player;
 
 public class ChocolateChipCookieStrategy implements CookieStrategy {
 
-    private static final int DOLLARS = 5;
+    private static final int DOLLARS = 1;
 
     @Override
-    public void apply(Player player) {
+    public void onClick(Player player) {
         player.addDollars(DOLLARS);
     }
 

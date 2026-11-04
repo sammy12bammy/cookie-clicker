@@ -6,9 +6,9 @@ import cookieclicker.observer.EventBus;
 import cookieclicker.observer.IGameObserver;
 import cookieclicker.strategy.ChocolateChipCookieStrategy;
 import cookieclicker.strategy.NormalCookieStrategy;
-import cookieclicker.strategy.OatMealRasinCookieStrategy;
+import cookieclicker.strategy.OatmealRaisinCookieStrategy;
 import cookieclicker.strategy.CookieStrategy;
-import cookieclicker.strategy.SugerCookieStrategy;
+import cookieclicker.strategy.SugarCookieStrategy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -65,8 +65,8 @@ public class Game {
         public GameBuilder withDefaultCookies() {
             return withCookie(new Cookie("Normal", new NormalCookieStrategy()))
                     .withCookie(new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy()))
-                    .withCookie(new Cookie("Oatmeal Raisin", new OatMealRasinCookieStrategy()))
-                    .withCookie(new Cookie("Sugar", new SugerCookieStrategy()));
+                    .withCookie(new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy()))
+                    .withCookie(new Cookie("Sugar", new SugarCookieStrategy()));
         }
 
         public GameBuilder observable() {

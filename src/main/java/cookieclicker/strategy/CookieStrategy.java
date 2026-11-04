@@ -4,6 +4,6 @@ import cookieclicker.model.Player;
 
 public interface CookieStrategy {
 
-    void apply(Player player);
+    void onClick(Player player);
 
 }

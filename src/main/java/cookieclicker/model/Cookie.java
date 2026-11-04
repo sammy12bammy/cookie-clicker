@@ -24,7 +24,7 @@ public class Cookie {
 
     public void doAction(Player player) {
         player.beginClick();
-        strategy.apply(player);
+        strategy.onClick(player);
     }
 
 }

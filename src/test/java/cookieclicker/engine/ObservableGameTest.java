@@ -7,7 +7,7 @@ import cookieclicker.observer.EventType;
 import cookieclicker.observer.IGameObserver;
 import cookieclicker.strategy.ChocolateChipCookieStrategy;
 import cookieclicker.strategy.NormalCookieStrategy;
-import cookieclicker.strategy.SugerCookieStrategy;
+import cookieclicker.strategy.SugarCookieStrategy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -81,7 +81,7 @@ class ObservableGameTest {
     void observerSubscribedToTypeAndAllIsNotifiedOnce() {
         game.attach(recorder);
         game.attach(recorder, List.of(EventType.COOKIE_CLICKED));
-        game.clickCookie(new Cookie("Sugar", new SugerCookieStrategy()));
+        game.clickCookie(new Cookie("Sugar", new SugarCookieStrategy()));
 
         // only started with one click, pretty self-explanatory
         assertEquals(1, messages.stream().filter(m -> m.startsWith("Clicked")).count());
@@ -90,7 +90,7 @@ class ObservableGameTest {
     @Test
     void sugarCookieAnnouncesBoostAndFollowingClicksCountItDown(){
         Cookie normal = new Cookie("Normal", new NormalCookieStrategy());
-        game.clickCookie(new Cookie("Sugar", new SugerCookieStrategy()));
+        game.clickCookie(new Cookie("Sugar", new SugarCookieStrategy()));
         game.attach(recorder, List.of(EventType.BOOST_CHANGED));
         game.clickCookie(normal);
 

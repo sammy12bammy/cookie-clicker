@@ -13,8 +13,9 @@ public class Player implements IPlayerView {
         return dollars;
     }
 
+    //getting rid of current click multiplier and will incoperate it later with decorator pattern
     public void addDollars(int amount) {
-        dollars += amount * currentClickMultiplier;
+        dollars += amount;
     }
 
     public void subtractDollars(int amount) {
