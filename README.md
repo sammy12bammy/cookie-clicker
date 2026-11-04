@@ -62,7 +62,7 @@ Five patterns are in the code today.
 ### Factory Method via SPI
 
 * **Where:** `IGameObserverProvider.create(IServiceContext)`, discovered by `ObservableGame.attachObserversFoundViaSPI()` with `ServiceLoader`.
-* **How:** the UI module will implement `IGameObserverProvider` and list it in `META-INF/services/cookieclicker.observer.IGameObserverProvider`. The game hands each provider an `IServiceContext` containing the `IPlayerSubject` and `IGameSubject`. The provider builds its observer from that.
+* **How:** `gameobservers.cookieviewer.CookieObserverProvider` implements `IGameObserverProvider` and is listed in `META-INF/services/cookieclicker.observer.IGameObserverProvider`. The game hands each provider an `IServiceContext` containing the `IPlayerSubject`, `IGameSubject` and `Game`. The provider builds its observer from that, and the Swing window uses the `Game` so its buttons can click cookies.
 * **Why:** the engine creates observers without referencing a concrete UI class, so the UI can be added or removed without editing the engine.
 
 ## Libraries

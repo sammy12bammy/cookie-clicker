@@ -81,6 +81,7 @@ public class ObservableGame extends Game implements IGameSubject, IPlayerSubject
         IMutableServiceContext context = new SimpleServiceContext();
         context.register(IPlayerSubject.class, this);
         context.register(IGameSubject.class, this);
+        context.register(Game.class, this);
         for (IGameObserverProvider provider : ServiceLoader.load(IGameObserverProvider.class)) {
             attach(provider.create(context));
         }
