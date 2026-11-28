@@ -1,15 +1,12 @@
 package cookieclicker.engine;
 
+import cookieclicker.factory.CookieFactory;
 import cookieclicker.model.Cookie;
 import cookieclicker.model.CookieJar;
 import cookieclicker.model.Player;
 import cookieclicker.observer.EventBus;
 import cookieclicker.observer.IGameObserver;
-import cookieclicker.strategy.ChocolateChipCookieStrategy;
-import cookieclicker.strategy.NormalCookieStrategy;
-import cookieclicker.strategy.OatmealRaisinCookieStrategy;
 import cookieclicker.strategy.CookieStrategy;
-import cookieclicker.strategy.SugarCookieStrategy;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,14 +72,6 @@ public class Game {
 
     public static class GameBuilder {
 
-        private static final int OATMEAL_RAISIN_PRICE = 25;
-        private static final int CHOCOLATE_CHIP_PRICE = 100;
-        private static final int SUGAR_PRICE = 500;
-
-        private static final int OATMEAL_RAISIN_MAX_CLICKS = 100;
-        private static final int CHOCOLATE_CHIP_MAX_CLICKS = 150;
-        private static final int SUGAR_MAX_CLICKS = 200;
-
         private Player player;
         private final List<Cookie> cookies = new ArrayList<>();
         private final List<IGameObserver> observers = new ArrayList<>();
@@ -101,12 +90,8 @@ public class Game {
         }
 
         public GameBuilder withDefaultCookies() {
-            return withCookie(new Cookie("Normal", new NormalCookieStrategy()))
-                    .withCookie(new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy(),
-                            OATMEAL_RAISIN_PRICE, OATMEAL_RAISIN_MAX_CLICKS))
-                    .withCookie(new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy(),
-                            CHOCOLATE_CHIP_PRICE, CHOCOLATE_CHIP_MAX_CLICKS))
-                    .withCookie(new Cookie("Sugar", new SugarCookieStrategy(), SUGAR_PRICE, SUGAR_MAX_CLICKS));
+            CookieFactory.createAll().forEach(this::withCookie);
+            return this;
         }
 
         public GameBuilder observable() {

@@ -29,13 +29,13 @@ These are guesses made while setting up the project. Change any that are wrong.
 3. **No persistence** in the first iteration. Saving and loading is a stretch goal.
 4. **Time is injected** (a tick source or clock abstraction), so production can be tested without waiting.
 5. **Currency is whole or fractional cookies**: `TBD` (`double` vs `BigDecimal`).
-6. **Balance numbers** (costs, growth rates) are placeholders and live in one config location, not scattered through classes.
+6. **Balance numbers** are placeholders. Each cookie's price and click limit live in `CookieType`; what a click earns lives in that cookie's strategy class.
 7. **Logging** uses SLF4J/Logback, as in earlier homeworks.
 8. Libraries carried over from Polymorphia (`GameObserverSPI`, `freetts`) are present but **commented out** in `build.gradle`. They are only needed if we reuse the observer SPI or add speech.
 
 ## Design Patterns (rubric: at least 3, with where and how)
 
-Six patterns are in the code today.
+Six patterns are in the code today, plus a Simple Factory for creating cookies.
 
 | Pattern | Where | Role |
 |---|---|---|
@@ -44,6 +44,7 @@ Six patterns are in the code today.
 | Observer | `observer/`, fired from `engine/ObservableGame` | How the UI learns about changes |
 | Singleton | `observer/EventBus` | One shared event bus |
 | Builder | `engine/Game.GameBuilder` | Assembling a configured game |
+| Simple Factory | `factory/CookieFactory`, used by `Game.GameBuilder` | Creating each kind of cookie |
 | Factory Method via SPI | `observer/IGameObserverProvider` | Plugging in the UI without naming it |
 
 ### Strategy
@@ -89,6 +90,13 @@ Six patterns are in the code today.
 * **Where:** `Game.GameBuilder`.
 * **How:** `new Game.GameBuilder().withDefaultCookies().withObserver(o).build()`. Every `with...` call is optional. If nothing observer-related is requested, `build()` returns a plain `Game`. Otherwise it returns an `ObservableGame` wired to the event bus and any observers.
 * **Why:** a game has several independent options (player, cookies, bus, observers, SPI discovery). A builder avoids a pile of constructor overloads, and callers only see the `Game` type.
+
+### Simple Factory
+
+* **Where:** `CookieFactory`, with the `CookieType` enum.
+* **How:** `CookieFactory.create(CookieType.SUGAR)` returns a new, unbought Sugar cookie with its strategy, price and click limit. `CookieFactory.createAll()` returns one of each in jar order, and `GameBuilder.withDefaultCookies()` uses it. `CookieType` holds each cookie's name, price and click limit, and the factory's `switch` picks the strategy.
+* **Why:** `GameBuilder` used to know every strategy class, price and click limit. Now only the factory knows how a cookie is put together, and the builder just assembles the game. The `switch` has no `default`, so a new `CookieType` without a strategy does not compile.
+* **Note:** this is the Simple Factory idiom, not the GoF Factory Method. The Factory Method in this project is the SPI provider below.
 
 ### Factory Method via SPI
 
