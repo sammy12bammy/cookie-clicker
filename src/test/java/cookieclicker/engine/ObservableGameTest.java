@@ -1,13 +1,14 @@
 package cookieclicker.engine;
 
+import cookieclicker.factory.CookieFactory;
+import cookieclicker.factory.CookieType;
 import cookieclicker.model.Cookie;
 import cookieclicker.model.Player;
 import cookieclicker.observer.EventBus;
 import cookieclicker.observer.EventType;
 import cookieclicker.observer.IGameObserver;
-import cookieclicker.strategy.ChocolateChipCookieStrategy;
+import cookieclicker.strategy.CookieStrategyFactory;
 import cookieclicker.strategy.NormalCookieStrategy;
-import cookieclicker.strategy.SugarCookieStrategy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ObservableGameTest {
+
+    private final CookieFactory cookieFactory = new CookieFactory(new CookieStrategyFactory());
     final int DOLLARS_AFTER_CHOCOLATE_CHIP = 4;
 
     private ObservableGame game;
@@ -54,7 +57,7 @@ class ObservableGameTest {
     @Test
     void gamesShareTheSameBus() {
         game.attach(recorder);
-        click(new Cookie("Normal", new NormalCookieStrategy()));
+        click(cookieFactory.create(CookieType.NORMAL));
 
         assertEquals(List.of("Clicked Normal cookie (+$1)", "Dollars: 1"), messages);
     }
@@ -62,7 +65,7 @@ class ObservableGameTest {
     @Test
     void attachedObserverHearsAboutClicksAndDollarChanges() {
         game.attach(recorder);
-        click(new Cookie("Normal", new NormalCookieStrategy()));
+        click(cookieFactory.create(CookieType.NORMAL));
 
         assertEquals(List.of("Clicked Normal cookie (+$1)", "Dollars: 1"), messages);
     }
@@ -70,7 +73,7 @@ class ObservableGameTest {
     @Test
     void observerOnlyReceivesEventTypesItAskedFor() {
         game.attach(recorder, List.of(EventType.DOLLARS_CHANGED));
-        click(new Cookie("Chip", new ChocolateChipCookieStrategy(TestCookies.noChunks())));
+        click(new CookieFactory(TestCookies.noChunkStrategies()).create(CookieType.CHOCOLATE_CHIP));
 
         assertEquals(List.of("Dollars: "+ DOLLARS_AFTER_CHOCOLATE_CHIP), messages);
     }
@@ -79,7 +82,7 @@ class ObservableGameTest {
     void detachedObserverHearsNothing() {
         game.attach(recorder);
         game.detach(recorder);
-        click(new Cookie("Normal", new NormalCookieStrategy()));
+        click(cookieFactory.create(CookieType.NORMAL));
 
         assertTrue(messages.isEmpty());
     }
@@ -88,7 +91,7 @@ class ObservableGameTest {
     void observerSubscribedToTypeAndAllIsNotifiedOnce() {
         game.attach(recorder);
         game.attach(recorder, List.of(EventType.COOKIE_CLICKED));
-        click(new Cookie("Sugar", new SugarCookieStrategy()));
+        click(cookieFactory.create(CookieType.SUGAR));
 
         // only started with one click, pretty self-explanatory
         assertEquals(1, messages.stream().filter(m -> m.startsWith("Clicked")).count());
@@ -96,7 +99,7 @@ class ObservableGameTest {
 
     @Test
     void sugarCookieAddsItsDollars() {
-        click(new Cookie("Sugar", new SugarCookieStrategy()));
+        click(cookieFactory.create(CookieType.SUGAR));
 
         final int DOLLARS_AFTER_SUGAR = 16;
         assertEquals(DOLLARS_AFTER_SUGAR, game.getPlayerView().getDollars());
@@ -106,7 +109,7 @@ class ObservableGameTest {
     void changingStrategyIsAnnouncedAndTakesEffect(){
         Cookie cookie = new Cookie("Shape-shifter", new NormalCookieStrategy());
         game.attach(recorder, List.of(EventType.STRATEGY_CHANGED));
-        game.changeStrategy(cookie, new ChocolateChipCookieStrategy(TestCookies.noChunks()));
+        game.changeStrategy(cookie, TestCookies.noChunkStrategies().newChocolateChipStrategy());
         click(cookie);
 
         assertEquals(List.of("Shape-shifter cookie now uses ChocolateChipCookieStrategy"), messages);

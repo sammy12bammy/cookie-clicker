@@ -1,35 +1,39 @@
 package cookieclicker.factory;
 
 import cookieclicker.model.Cookie;
-import cookieclicker.strategy.ChocolateChipCookieStrategy;
 import cookieclicker.strategy.CookieStrategy;
-import cookieclicker.strategy.NormalCookieStrategy;
-import cookieclicker.strategy.OatmealRaisinCookieStrategy;
-import cookieclicker.strategy.SugarCookieStrategy;
+import cookieclicker.strategy.CookieStrategyFactory;
 
 import java.util.Arrays;
 import java.util.List;
 
+// The one place that knows how to build each kind of cookie. Callers name a CookieType and get back a
+// new, unbought Cookie with its price and click limit from the type, and its strategy from the
+// CookieStrategyFactory this factory was given.
+public class CookieFactory {
 
-public final class CookieFactory {
+    private final CookieStrategyFactory strategyFactory;
 
-    private CookieFactory() {
+    public CookieFactory(CookieStrategyFactory strategyFactory) {
+        this.strategyFactory = strategyFactory;
     }
 
-    public static Cookie create(CookieType type) {
+    public Cookie create(CookieType type) {
         return new Cookie(type.getDisplayName(), strategyFor(type), type.getPrice(), type.getMaxClicks());
     }
 
-    public static List<Cookie> createAll() {
-        return Arrays.stream(CookieType.values()).map(CookieFactory::create).toList();
+    // One of every cookie, in jar order.
+    public List<Cookie> createAll() {
+        return Arrays.stream(CookieType.values()).map(this::create).toList();
     }
 
-    private static CookieStrategy strategyFor(CookieType type) {
+    // The switch has no default, so adding a CookieType without a strategy does not compile.
+    private CookieStrategy strategyFor(CookieType type) {
         return switch (type) {
-            case NORMAL -> new NormalCookieStrategy();
-            case OATMEAL_RAISIN -> new OatmealRaisinCookieStrategy();
-            case CHOCOLATE_CHIP -> new ChocolateChipCookieStrategy();
-            case SUGAR -> new SugarCookieStrategy();
+            case NORMAL -> strategyFactory.newNormalStrategy();
+            case OATMEAL_RAISIN -> strategyFactory.newOatmealRaisinStrategy();
+            case CHOCOLATE_CHIP -> strategyFactory.newChocolateChipStrategy();
+            case SUGAR -> strategyFactory.newSugarStrategy();
         };
     }
 }

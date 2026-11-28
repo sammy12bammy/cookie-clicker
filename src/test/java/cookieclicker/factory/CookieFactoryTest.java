@@ -1,6 +1,9 @@
 package cookieclicker.factory;
 
 import cookieclicker.model.Cookie;
+import cookieclicker.strategy.CookieStrategy;
+import cookieclicker.strategy.CookieStrategyFactory;
+import cookieclicker.strategy.NormalCookieStrategy;
 import org.junit.jupiter.api.Test;
 
 import java.util.Arrays;
@@ -12,9 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 class CookieFactoryTest {
 
+    private final CookieFactory factory = new CookieFactory(new CookieStrategyFactory());
+
     @Test
     void createBuildsTheCookieForThatType() {
-        Cookie chip = CookieFactory.create(CookieType.CHOCOLATE_CHIP);
+        Cookie chip = factory.create(CookieType.CHOCOLATE_CHIP);
 
         assertEquals("Chocolate Chip", chip.getName());
         assertEquals(100, chip.getPrice());
@@ -25,7 +30,7 @@ class CookieFactoryTest {
     @Test
     void everyTypeGetsItsOwnClickRule() {
         List<String> rules = Arrays.stream(CookieType.values())
-                .map(type -> CookieFactory.create(type).describeEarnings())
+                .map(type -> factory.create(type).describeEarnings())
                 .toList();
 
         assertEquals(List.of(
@@ -36,8 +41,25 @@ class CookieFactoryTest {
     }
 
     @Test
+    void strategiesComeFromTheStrategyFactoryItWasGiven() {
+        CookieStrategy everythingIsNormal = new NormalCookieStrategy();
+        CookieFactory allNormal = new CookieFactory(new CookieStrategyFactory() {
+            @Override
+            public CookieStrategy newSugarStrategy() {
+                return everythingIsNormal;
+            }
+        });
+
+        Cookie sugar = allNormal.create(CookieType.SUGAR);
+
+        assertEquals("Sugar", sugar.getName());
+        assertEquals(500, sugar.getPrice());
+        assertEquals("$1 every click", sugar.describeEarnings());
+    }
+
+    @Test
     void normalIsFreeAndNeverWearsOut() {
-        Cookie normal = CookieFactory.create(CookieType.NORMAL);
+        Cookie normal = factory.create(CookieType.NORMAL);
 
         assertEquals(0, normal.getPrice());
         assertFalse(normal.hasClickLimit());
@@ -45,8 +67,8 @@ class CookieFactoryTest {
 
     @Test
     void eachCallMakesANewUnboughtCookie() {
-        Cookie first = CookieFactory.create(CookieType.SUGAR);
-        Cookie second = CookieFactory.create(CookieType.SUGAR);
+        Cookie first = factory.create(CookieType.SUGAR);
+        Cookie second = factory.create(CookieType.SUGAR);
 
         assertNotSame(first, second);
         assertFalse(first.isOwned());
@@ -55,14 +77,14 @@ class CookieFactoryTest {
 
     @Test
     void createAllMakesOneOfEachTypeInJarOrder() {
-        List<String> names = CookieFactory.createAll().stream().map(Cookie::getName).toList();
+        List<String> names = factory.createAll().stream().map(Cookie::getName).toList();
 
         assertEquals(List.of("Normal", "Oatmeal Raisin", "Chocolate Chip", "Sugar"), names);
     }
 
     @Test
     void cookiesGetMoreExpensiveInJarOrder() {
-        List<Integer> prices = CookieFactory.createAll().stream().map(Cookie::getPrice).toList();
+        List<Integer> prices = factory.createAll().stream().map(Cookie::getPrice).toList();
 
         assertEquals(List.of(0, 25, 100, 500), prices);
     }

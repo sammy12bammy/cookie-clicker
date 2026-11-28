@@ -1,9 +1,12 @@
 package cookieclicker.engine;
 
+import cookieclicker.factory.CookieFactory;
+import cookieclicker.factory.CookieType;
 import cookieclicker.model.Cookie;
 import cookieclicker.model.Player;
 import cookieclicker.observer.EventBus;
 import cookieclicker.observer.IGameObserver;
+import cookieclicker.strategy.CookieStrategyFactory;
 import cookieclicker.strategy.NormalCookieStrategy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class GameBuilderTest {
+
+    private final CookieFactory cookieFactory = new CookieFactory(new CookieStrategyFactory());
 
     @BeforeEach
     @AfterEach
@@ -64,7 +69,7 @@ class GameBuilderTest {
         List<String> messages = new ArrayList<>();
         IGameObserver recorder = messages::add;
         Game game = new Game.GameBuilder()
-                .withCookie(new Cookie("Normal", new NormalCookieStrategy()))
+                .withCookie(cookieFactory.create(CookieType.NORMAL))
                 .withObserver(recorder)
                 .build();
 
@@ -80,7 +85,7 @@ class GameBuilderTest {
         bus.attach(messages::add);
 
         new Game.GameBuilder()
-                .withCookie(new Cookie("Normal", new NormalCookieStrategy()))
+                .withCookie(cookieFactory.create(CookieType.NORMAL))
                 .withEventBus(bus)
                 .build()
                 .clickCurrentCookie();

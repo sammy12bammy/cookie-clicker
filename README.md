@@ -35,7 +35,7 @@ These are guesses made while setting up the project. Change any that are wrong.
 
 ## Design Patterns (rubric: at least 3, with where and how)
 
-Six patterns are in the code today, plus a Simple Factory for creating cookies.
+Six patterns are in the code today, plus two Simple Factories for creating cookies and their strategies.
 
 | Pattern | Where | Role |
 |---|---|---|
@@ -44,7 +44,7 @@ Six patterns are in the code today, plus a Simple Factory for creating cookies.
 | Observer | `observer/`, fired from `engine/ObservableGame` | How the UI learns about changes |
 | Singleton | `observer/EventBus` | One shared event bus |
 | Builder | `engine/Game.GameBuilder` | Assembling a configured game |
-| Simple Factory | `factory/CookieFactory`, used by `Game.GameBuilder` | Creating each kind of cookie |
+| Simple Factory | `factory/CookieFactory` and `strategy/CookieStrategyFactory`, used by `Game.GameBuilder` | Creating each kind of cookie and its strategy |
 | Factory Method via SPI | `observer/IGameObserverProvider` | Plugging in the UI without naming it |
 
 ### Strategy
@@ -93,9 +93,9 @@ Six patterns are in the code today, plus a Simple Factory for creating cookies.
 
 ### Simple Factory
 
-* **Where:** `CookieFactory`, with the `CookieType` enum.
-* **How:** `CookieFactory.create(CookieType.SUGAR)` returns a new, unbought Sugar cookie with its strategy, price and click limit. `CookieFactory.createAll()` returns one of each in jar order, and `GameBuilder.withDefaultCookies()` uses it. `CookieType` holds each cookie's name, price and click limit, and the factory's `switch` picks the strategy.
-* **Why:** `GameBuilder` used to know every strategy class, price and click limit. Now only the factory knows how a cookie is put together, and the builder just assembles the game. The `switch` has no `default`, so a new `CookieType` without a strategy does not compile.
+* **Where:** `CookieFactory` with the `CookieType` enum, and `CookieStrategyFactory`. This follows Polymorphia, where `CharacterFactory` was given a `StrategyFactory`.
+* **How:** `CookieStrategyFactory` has one method per strategy, such as `newChocolateChipStrategy()`. `CookieFactory` is given one in its constructor: `new CookieFactory(new CookieStrategyFactory())`. `create(CookieType.SUGAR)` returns a new, unbought Sugar cookie with its price and click limit from `CookieType` and its strategy from the strategy factory, and `createAll()` returns one of each in jar order for `GameBuilder.withDefaultCookies()`.
+* **Why:** `GameBuilder` used to know every strategy class, price and click limit. Now `CookieType` holds the numbers, `CookieStrategyFactory` knows the strategy classes, and `CookieFactory` puts a cookie together. Because the strategy factory is passed in, a test can hand `CookieFactory` a subclass, for example one whose Chocolate Chip never finds a chunk, and still build real cookies. The `switch` has no `default`, so a new `CookieType` without a strategy does not compile.
 * **Note:** this is the Simple Factory idiom, not the GoF Factory Method. The Factory Method in this project is the SPI provider below.
 
 ### Factory Method via SPI

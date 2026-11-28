@@ -7,6 +7,7 @@ import cookieclicker.model.Player;
 import cookieclicker.observer.EventBus;
 import cookieclicker.observer.IGameObserver;
 import cookieclicker.strategy.CookieStrategy;
+import cookieclicker.strategy.CookieStrategyFactory;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -90,7 +91,7 @@ public class Game {
         }
 
         public GameBuilder withDefaultCookies() {
-            CookieFactory.createAll().forEach(this::withCookie);
+            new CookieFactory(new CookieStrategyFactory()).createAll().forEach(this::withCookie);
             return this;
         }
 

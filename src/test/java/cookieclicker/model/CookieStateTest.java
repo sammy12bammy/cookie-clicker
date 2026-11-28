@@ -1,5 +1,8 @@
 package cookieclicker.model;
 
+import cookieclicker.factory.CookieFactory;
+import cookieclicker.factory.CookieType;
+import cookieclicker.strategy.CookieStrategyFactory;
 import cookieclicker.strategy.NormalCookieStrategy;
 import cookieclicker.strategy.OatmealRaisinCookieStrategy;
 import org.junit.jupiter.api.BeforeEach;
@@ -12,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 // Each state on its own, through the package-private events only CookieJar uses: which events it handles, which it ignores, and where it goes next.
 class CookieStateTest {
+
+    private final CookieFactory cookieFactory = new CookieFactory(new CookieStrategyFactory());
 
     private static final int PRICE = 25;
     private static final int MAX_CLICKS = 3;
@@ -155,7 +160,7 @@ class CookieStateTest {
 
     @Test
     void aCookieWithoutALimitNeverWearsOut() {
-        Cookie normal = new Cookie("Normal", new NormalCookieStrategy());
+        Cookie normal = cookieFactory.create(CookieType.NORMAL);
         normal.buy(player);
 
         for (int i = 0; i < 1_000; i++) {

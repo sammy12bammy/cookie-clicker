@@ -1,9 +1,12 @@
 package cookieclicker.engine;
 
+import cookieclicker.factory.CookieFactory;
+import cookieclicker.factory.CookieType;
 import cookieclicker.model.Cookie;
 import cookieclicker.model.Player;
 import cookieclicker.observer.EventBus;
 import cookieclicker.strategy.ChocolateChipCookieStrategy;
+import cookieclicker.strategy.CookieStrategyFactory;
 import cookieclicker.strategy.NormalCookieStrategy;
 import cookieclicker.strategy.OatmealRaisinCookieStrategy;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 // The game's side of the jar: one active cookie at a time, buying, switching and wearing out.
 class CookieJarTest {
 
+    private final CookieFactory cookieFactory = new CookieFactory(new CookieStrategyFactory());
+
     private static final int OATMEAL_PRICE = 25;
     private static final int OATMEAL_MAX_CLICKS = 3;
     private static final int CHIP_PRICE = 100;
@@ -37,7 +42,7 @@ class CookieJarTest {
     void setUp() {
         EventBus.getInstance().detachAll();
         player = new Player();
-        normal = new Cookie("Normal", new NormalCookieStrategy());
+        normal = cookieFactory.create(CookieType.NORMAL);
         oatmeal = new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy(), OATMEAL_PRICE, OATMEAL_MAX_CLICKS);
         chip = new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy(), CHIP_PRICE);
         game = new Game(player, List.of(normal, oatmeal, chip));
