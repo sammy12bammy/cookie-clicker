@@ -108,9 +108,10 @@ class ObservableGameTest {
     @Test
     void changingStrategyIsAnnouncedAndTakesEffect(){
         Cookie cookie = new Cookie("Shape-shifter", new NormalCookieStrategy());
+        game = new ObservableGame(new Player(), EventBus.getInstance(), List.of(cookie));
         game.attach(recorder, List.of(EventType.STRATEGY_CHANGED));
-        game.changeStrategy(cookie, TestCookies.noChunkStrategies().newChocolateChipStrategy());
-        click(cookie);
+        assertTrue(game.changeStrategy(cookie, TestCookies.noChunkStrategies().newChocolateChipStrategy()));
+        game.clickCurrentCookie();
 
         assertEquals(List.of("Shape-shifter cookie now uses ChocolateChipCookieStrategy"), messages);
         assertEquals(DOLLARS_AFTER_CHOCOLATE_CHIP, game.getPlayerView().getDollars());

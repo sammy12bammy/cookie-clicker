@@ -20,6 +20,16 @@ the jar, where it has to be bought again. When the cookie in use wears out, the 
 | Chocolate Chip | $100 | **Lucky chunk:** $4, with a 20% chance of $20 instead | $7.20 | 150 clicks |
 | Sugar | $500 | **Sugar rush:** $16 for the first half of its clicks, then $4 | $10 | 200 clicks |
 
+The player can also buy power-ups for the cookie in use. Each one changes what that cookie's clicks earn,
+and they stack in the order they were bought. A cookie holds at most 3 power-ups, and it loses all of
+them when it wears out. Normal never wears out, so its power-ups last for the whole game.
+
+| Power-up | Price | Effect |
+|---|---:|---|
+| Extra Butter | $30 | +$1 on every click |
+| Double Bake | $150 | x2 on every click |
+| Golden Sprinkles | $400 | x5 on every 5th click |
+
 ## Assumptions
 
 These are guesses made while setting up the project. Change any that are wrong.
@@ -29,17 +39,18 @@ These are guesses made while setting up the project. Change any that are wrong.
 3. **No persistence** in the first iteration. Saving and loading is a stretch goal.
 4. **Time is injected** (a tick source or clock abstraction), so production can be tested without waiting.
 5. **Currency is whole or fractional cookies**: `TBD` (`double` vs `BigDecimal`).
-6. **Balance numbers** are placeholders. Each cookie's price and click limit live in `CookieType`; what a click earns lives in that cookie's strategy class.
+6. **Balance numbers** are placeholders. Each cookie's price and click limit live in `CookieType`; what a click earns lives in that cookie's strategy class. Power-up prices and effects live in `PowerUpType`, and the cap is `Cookie.MAX_POWER_UPS`.
 7. **Logging** uses SLF4J/Logback, as in earlier homeworks.
 8. Libraries carried over from Polymorphia (`GameObserverSPI`, `freetts`) are present but **commented out** in `build.gradle`. They are only needed if we reuse the observer SPI or add speech.
 
 ## Design Patterns (rubric: at least 3, with where and how)
 
-Six patterns are in the code today, plus two Simple Factories for creating cookies and their strategies.
+Seven patterns are in the code today, plus two Simple Factories for creating cookies and their strategies.
 
 | Pattern | Where | Role |
 |---|---|---|
 | Strategy | `strategy/`, used by `model/Cookie` | What a click earns |
+| Decorator | `powerup/`, wrapped around a cookie's strategy | Power-ups that change what a click earns |
 | State | `model/CookieState` and its states, used by `model/Cookie` | What a cookie can do right now |
 | Observer | `observer/`, fired from `engine/ObservableGame` | How the UI learns about changes |
 | Singleton | `observer/EventBus` | One shared event bus |
@@ -55,7 +66,22 @@ Six patterns are in the code today, plus two Simple Factories for creating cooki
   * **Slow burn** (Oatmeal Raisin) counts clicks and pays a bonus on every 10th one.
   * **Lucky chunk** (Chocolate Chip) rolls a `Random`, which is passed in so tests can fix the roll.
   * **Sugar rush** (Sugar) looks at how far through its life the cookie is and pays less once it is halfway worn out.
-* **Why:** a new click rule is a new strategy class, with no change to `Cookie`, `Game` or the UI. The strategy is passed in through the constructor, and `Game.changeStrategy` swaps it while the game runs. Strategies return an amount rather than paying the player themselves, so a decorator can wrap any strategy and change what it returns, for example an upgrade that doubles a cookie's earnings.
+* **Why:** a new click rule is a new strategy class, with no change to `Cookie`, `Game` or the UI. The strategy is passed in through the constructor, and `Game.changeStrategy` swaps it while the game runs (through the jar, like every other change to a cookie). Strategies return an amount rather than paying the player themselves, so the power-up decorators below can wrap any strategy and change what it returns.
+
+### Decorator
+
+* **Where:** `PowerUpDecorator` is the abstract decorator. It implements `CookieStrategy` and holds the `CookieStrategy` it wraps. The concrete decorators are `FlatBonusPowerUp`, `MultiplierPowerUp` and `GoldenClickPowerUp`. `PowerUpType` lists the power-ups the player can buy, with their prices, and `wrap(strategy)` builds the matching decorator. All of these are in the `powerup` package.
+* **How:** `Cookie` keeps its own base strategy and a list of the power-ups it holds. Buying a power-up (`Game.buyPowerUp`, which goes through `CookieJar` to the cookie) pays the price and wraps the cookie's current strategy in one more layer: `strategy = powerUp.wrap(strategy)`. `Cookie.earn` still calls `strategy.dollarsFor(click)` and cannot tell how many layers there are. Each layer asks the one inside it for an amount and changes it, so a Normal cookie with Extra Butter and then Double Bake pays ($1 + $1) x2 = $4. `describe()` works the same way, so the jar shows `$1 every click, +$1, x2`.
+  * **Extra Butter** (`FlatBonusPowerUp`) adds a fixed amount.
+  * **Double Bake** (`MultiplierPowerUp`) multiplies the amount.
+  * **Golden Sprinkles** (`GoldenClickPowerUp`) reads `Click.number()` and multiplies only every 5th click, which shows a decorator can react to the click as well as change the amount.
+* **Rules:**
+  * The order power-ups are bought in matters: Double Bake then Extra Butter pays $1 x2 + $1 = $3. That is how decorators compose, and it is kept on purpose.
+  * A cookie must be owned to take a power-up, and holds at most `Cookie.MAX_POWER_UPS` (3). The same power-up can be bought more than once.
+  * When a cookie wears out, `ActiveState` calls `clearPowerUps()`, which puts the base strategy back before the cookie returns to Unbought. Buying it again starts with no power-ups.
+  * `Cookie.setStrategy` and `Cookie.buyPowerUp` are package-private, so code outside the `model` package goes through `CookieJar` and cannot strip or skip power-ups. Changing a cookie's strategy keeps its power-ups and wraps them around the new rule.
+* **Why:** each power-up is one small class, and they combine in any order and any number without a class for every combination (no `DoubleButteredOatmealStrategy`). The existing strategies, `Cookie.earn` and the states did not change.
+* **Decorator vs Strategy:** both implement `CookieStrategy`. A strategy is the cookie's own click rule, and only one is in use. A decorator adds to whatever rule it wraps, and several can be stacked on one cookie.
 
 ### State
 
@@ -76,7 +102,7 @@ Six patterns are in the code today, plus two Simple Factories for creating cooki
 ### Observer
 
 * **Where:** `IGameObserver` (observer) and `IGameSubject` (subject), with `EventBus` keeping the observer lists. `ObservableGame` extends `Game` and posts the events.
-* **How:** after a click on the active cookie, `ObservableGame` posts `COOKIE_CLICKED` (with what the click earned) and `DOLLARS_CHANGED`, and a click the cookie's state ignores posts nothing. If that click wears the cookie out, it also posts `COOKIE_WORN_OUT` and `CURRENT_COOKIE_CHANGED`. A strategy swap posts `STRATEGY_CHANGED`. Buying a cookie posts `COOKIE_PURCHASED`, `DOLLARS_CHANGED` and `CURRENT_COOKIE_CHANGED`, and choosing a different cookie posts `CURRENT_COOKIE_CHANGED`. Observers can subscribe to chosen event types or to `ALL`. They receive a status message. A read-only observer can read the player through `IPlayerView`. The Swing window receives the `Game` instead, because its buttons need to buy, select and click cookies; it can still only change cookies through `Game`, which goes through the jar.
+* **How:** after a click on the active cookie, `ObservableGame` posts `COOKIE_CLICKED` (with what the click earned) and `DOLLARS_CHANGED`, and a click the cookie's state ignores posts nothing. If that click wears the cookie out, it also posts `COOKIE_WORN_OUT` and `CURRENT_COOKIE_CHANGED`. A strategy swap posts `STRATEGY_CHANGED`. Buying a power-up posts `POWER_UP_PURCHASED` (with the cookie's new click rule) and `DOLLARS_CHANGED`. Buying a cookie posts `COOKIE_PURCHASED`, `DOLLARS_CHANGED` and `CURRENT_COOKIE_CHANGED`, and choosing a different cookie posts `CURRENT_COOKIE_CHANGED`. Observers can subscribe to chosen event types or to `ALL`. They receive a status message. A read-only observer can read the player through `IPlayerView`. The Swing window receives the `Game` instead, because its buttons need to buy, select, click and power up cookies; it can still only change cookies through `Game`, which goes through the jar.
 * **Why:** the game logic never imports the UI. A Swing view, a logger or a test recorder all attach the same way. The design follows the observer setup from homework 8.
 
 ### Singleton

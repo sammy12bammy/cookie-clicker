@@ -1,7 +1,5 @@
 package cookieclicker.model;
 
-// The cookie being clicked. Each click earns through the strategy and wears the cookie down. Once it
-// has used all its clicks it goes back to unbought and has to be bought again.
 class ActiveState implements CookieState {
 
     private final Cookie cookie;
@@ -31,6 +29,7 @@ class ActiveState implements CookieState {
         cookie.earn(player);
         cookie.recordClick();
         if (cookie.isWornOut()) {
+            cookie.clearPowerUps();
             cookie.goToUnboughtState();
         }
         return true;

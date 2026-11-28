@@ -11,6 +11,7 @@ import cookieclicker.observer.IGameSubject;
 import cookieclicker.observer.IMutableServiceContext;
 import cookieclicker.observer.IPlayerSubject;
 import cookieclicker.observer.SimpleServiceContext;
+import cookieclicker.powerup.PowerUpType;
 import cookieclicker.strategy.CookieStrategy;
 
 import java.util.List;
@@ -100,10 +101,24 @@ public class ObservableGame extends Game implements IGameSubject, IPlayerSubject
     }
 
     @Override
-    public void changeStrategy(Cookie cookie, CookieStrategy strategy) {
-        super.changeStrategy(cookie, strategy);
-        eventBus.postEvent(EventType.STRATEGY_CHANGED,
-                cookie.getName() + " cookie now uses " + strategy.getClass().getSimpleName());
+    public boolean changeStrategy(Cookie cookie, CookieStrategy strategy) {
+        boolean changed = super.changeStrategy(cookie, strategy);
+        if (changed) {
+            eventBus.postEvent(EventType.STRATEGY_CHANGED,
+                    cookie.getName() + " cookie now uses " + strategy.getClass().getSimpleName());
+        }
+        return changed;
+    }
+
+    @Override
+    public boolean buyPowerUp(Cookie cookie, PowerUpType powerUp) {
+        boolean bought = super.buyPowerUp(cookie, powerUp);
+        if (bought) {
+            eventBus.postEvent(EventType.POWER_UP_PURCHASED, "Bought " + powerUp.getDisplayName() + " for "
+                    + cookie.getName() + " for $" + powerUp.getPrice() + " (now " + cookie.describeEarnings() + ")");
+            eventBus.postEvent(EventType.DOLLARS_CHANGED, "Dollars: " + getPlayer().getDollars());
+        }
+        return bought;
     }
 
     public void attachObserversFoundViaSPI() {

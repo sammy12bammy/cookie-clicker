@@ -2,16 +2,19 @@ package gameobservers.cookieviewer;
 
 import cookieclicker.engine.Game;
 import cookieclicker.model.Cookie;
+import cookieclicker.powerup.PowerUpType;
 
 import javax.swing.*;
 import java.awt.*;
 import java.net.URL;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 class CookieViewerWindow {
     static final String CLICK_BUTTON_NAME = "clickCookie";
+    static final String POWER_UP_BUTTON_PREFIX = "powerUp:";
 
     private static final int CLICK_ICON_SIZE = 180;
     private static final int JAR_ICON_SIZE = 64;
@@ -23,6 +26,8 @@ class CookieViewerWindow {
     private final JButton clickButton = new JButton();
     private final Map<Cookie, Icon> clickIcons = new HashMap<>();
     private final Map<Cookie, JButton> jarButtons = new LinkedHashMap<>();
+    private final Map<PowerUpType, JButton> powerUpButtons = new EnumMap<>(PowerUpType.class);
+    private final JLabel powerUpSlotsLabel = new JLabel("", SwingConstants.CENTER);
     private final JTextArea log = new JTextArea();
 
     CookieViewerWindow(Game game) {
@@ -48,6 +53,23 @@ class CookieViewerWindow {
             jarPanel.add(button);
         }
 
+        JPanel powerUpPanel = new JPanel(new GridLayout(0, 1, 4, 4));
+        powerUpPanel.setBorder(BorderFactory.createTitledBorder("Power-ups"));
+        powerUpPanel.add(powerUpSlotsLabel);
+        for (PowerUpType powerUp : PowerUpType.values()) {
+            JButton button = new JButton();
+            button.setName(POWER_UP_BUTTON_PREFIX + powerUp.name());
+            button.setHorizontalAlignment(SwingConstants.LEFT);
+            button.addActionListener(e -> {
+                Cookie current = game.getCurrentCookie();
+                if (current != null) {
+                    game.buyPowerUp(current, powerUp);
+                }
+            });
+            powerUpButtons.put(powerUp, button);
+            powerUpPanel.add(button);
+        }
+
         log.setEditable(false);
         JScrollPane logScroll = new JScrollPane(log);
         logScroll.setPreferredSize(new Dimension(0, 110));
@@ -56,9 +78,10 @@ class CookieViewerWindow {
         frame.add(dollarsLabel, BorderLayout.NORTH);
         frame.add(clickButton, BorderLayout.CENTER);
         frame.add(jarPanel, BorderLayout.EAST);
+        frame.add(powerUpPanel, BorderLayout.WEST);
         frame.add(logScroll, BorderLayout.SOUTH);
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        frame.setSize(760, 600);
+        frame.setSize(980, 600);
         frame.setLocationRelativeTo(null);
 
         render(game.getPlayer().getDollars());
@@ -92,6 +115,15 @@ class CookieViewerWindow {
             button.setText(jarText(cookie, canAfford));
             button.setEnabled(cookie.isOwned() || canAfford);
         });
+
+        boolean hasRoom = current != null && current.canTakePowerUp();
+        powerUpSlotsLabel.setText(current == null ? "No cookie in use"
+                : current.getName() + ": " + current.getPowerUps().size() + "/" + Cookie.MAX_POWER_UPS + " used");
+        powerUpButtons.forEach((powerUp, button) -> {
+            button.setText("<html><b>" + powerUp.getDisplayName() + "</b><br>$" + powerUp.getPrice()
+                    + "<br><small>" + powerUp.describeEffect() + "</small></html>");
+            button.setEnabled(hasRoom && dollars >= powerUp.getPrice());
+        });
     }
 
     private static String jarText(Cookie cookie, boolean canAfford) {
@@ -109,7 +141,8 @@ class CookieViewerWindow {
         if (!cookie.hasClickLimit()) {
             wear = "Never wears out";
         } else if (cookie.isOwned()) {
-            wear = cookie.getClicksLeft() + " clicks left";
+            wear = cookie.getClicksLeft() + " clicks left"
+                    + (cookie.getPowerUps().isEmpty() ? "" : ", then its power-ups are lost");
         } else {
             wear = "Lasts " + cookie.getMaxClicks() + " clicks";
         }

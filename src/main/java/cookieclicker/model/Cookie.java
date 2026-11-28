@@ -1,22 +1,23 @@
 package cookieclicker.model;
 
+import cookieclicker.powerup.PowerUpType;
 import cookieclicker.strategy.Click;
 import cookieclicker.strategy.CookieStrategy;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
-// The context for both patterns: the strategy decides what a click earns, and the current state decides
-// what the cookie can do right now (be bought, be selected, or be clicked).
-//
-// Only reading methods are public. The events and the methods the states use are package-private, so
-// code outside this package goes through CookieJar and cannot skip the state machine.
 public class Cookie {
 
     public static final int UNLIMITED = -1;
+    public static final int MAX_POWER_UPS = 3;
 
     private final String name;
     private final int price;
     private final int maxClicks;
+    private CookieStrategy baseStrategy;
+    private final List<PowerUpType> powerUps = new ArrayList<>();
     private CookieStrategy strategy;
 
     private final CookieState unboughtState = new UnboughtState(this);
@@ -40,7 +41,8 @@ public class Cookie {
         this.name = name;
         this.price = price;
         this.maxClicks = maxClicks;
-        this.strategy = Objects.requireNonNull(strategy, "strategy");
+        this.baseStrategy = Objects.requireNonNull(strategy, "strategy");
+        this.strategy = baseStrategy;
     }
 
     public String getName() {
@@ -55,8 +57,12 @@ public class Cookie {
         return strategy.describe();
     }
 
-    public void setStrategy(CookieStrategy strategy) {
-        this.strategy = Objects.requireNonNull(strategy, "strategy");
+    public List<PowerUpType> getPowerUps() {
+        return List.copyOf(powerUps);
+    }
+
+    public boolean canTakePowerUp() {
+        return isOwned() && powerUps.size() < MAX_POWER_UPS;
     }
 
     public boolean isOwned() {
@@ -82,9 +88,6 @@ public class Cookie {
     public int getClicksLeft() {
         return hasClickLimit() ? maxClicks - clicksUsed : UNLIMITED;
     }
-
-    // Events, handed to the current state. CookieJar calls these.
-
     boolean buy(Player player) {
         return state.buy(player);
     }
@@ -100,10 +103,25 @@ public class Cookie {
     boolean click(Player player) {
         return state.click(player);
     }
+    void setStrategy(CookieStrategy strategy) {
+        baseStrategy = Objects.requireNonNull(strategy, "strategy");
+        CookieStrategy wrapped = baseStrategy;
+        for (PowerUpType powerUp : powerUps) {
+            wrapped = powerUp.wrap(wrapped);
+        }
+        this.strategy = wrapped;
+    }
 
-    // Used by the states.
+    boolean buyPowerUp(PowerUpType powerUp, Player player) {
+        if (!canTakePowerUp() || player.getDollars() < powerUp.getPrice()) {
+            return false;
+        }
+        player.subtractDollars(powerUp.getPrice());
+        powerUps.add(powerUp);
+        strategy = powerUp.wrap(strategy);
+        return true;
+    }
 
-    // Asks the strategy what this click is worth and pays it.
     void earn(Player player) {
         player.addDollars(strategy.dollarsFor(new Click(clicksUsed + 1, maxClicks)));
     }
@@ -118,6 +136,11 @@ public class Cookie {
 
     void resetClicks() {
         clicksUsed = 0;
+    }
+
+    void clearPowerUps() {
+        powerUps.clear();
+        strategy = baseStrategy;
     }
 
     void goToUnboughtState() {

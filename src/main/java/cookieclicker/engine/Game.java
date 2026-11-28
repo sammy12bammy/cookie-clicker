@@ -6,6 +6,7 @@ import cookieclicker.model.CookieJar;
 import cookieclicker.model.Player;
 import cookieclicker.observer.EventBus;
 import cookieclicker.observer.IGameObserver;
+import cookieclicker.powerup.PowerUpType;
 import cookieclicker.strategy.CookieStrategy;
 import cookieclicker.strategy.CookieStrategyFactory;
 
@@ -34,7 +35,6 @@ public class Game {
         return cookieJar.getCookies();
     }
 
-    // Ownership lives in each cookie's state, so the jar works these out rather than storing them.
     public List<Cookie> getOwnedCookies() {
         return cookieJar.getOwnedCookies();
     }
@@ -43,7 +43,6 @@ public class Game {
         return cookieJar.getCurrentCookie();
     }
 
-    // Returns false when the cookie is not in the jar or is not the active cookie.
     public boolean clickCookie(Cookie cookie) {
         return cookieJar.click(cookie, player);
     }
@@ -56,19 +55,20 @@ public class Game {
         clickCookie(current);
     }
 
-    // Any cookie in the jar can be bought once the player has enough dollars for it. Returns false and
-    // changes nothing when they cannot afford it or already own it. The new cookie becomes the current one.
     public boolean buyCookie(Cookie cookie) {
         return cookieJar.buy(cookie, player);
     }
 
-    // Returns false and changes nothing when the player does not own the cookie.
     public boolean selectCookie(Cookie cookie) {
         return cookieJar.select(cookie);
     }
 
-    public void changeStrategy(Cookie cookie, CookieStrategy strategy) {
-        cookie.setStrategy(strategy);
+    public boolean changeStrategy(Cookie cookie, CookieStrategy strategy) {
+        return cookieJar.changeStrategy(cookie, strategy);
+    }
+
+    public boolean buyPowerUp(Cookie cookie, PowerUpType powerUp) {
+        return cookieJar.buyPowerUp(cookie, powerUp, player);
     }
 
     public static class GameBuilder {

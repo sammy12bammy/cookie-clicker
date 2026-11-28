@@ -3,6 +3,7 @@ package gameobservers.cookieviewer;
 import cookieclicker.engine.Game;
 import cookieclicker.model.Cookie;
 import cookieclicker.observer.EventBus;
+import cookieclicker.powerup.PowerUpType;
 import cookieclicker.strategy.NormalCookieStrategy;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,7 +58,7 @@ class CookieViewerTest {
     void jarHasAButtonForEachCookieInUnlockOrder() throws Exception {
         newGame();
 
-        List<String> names = find(JButton.class).stream()
+        List<String> names = cookieButtons().stream()
                 .map(JButton::getName)
                 .filter(name -> !CookieViewerWindow.CLICK_BUTTON_NAME.equals(name))
                 .toList();
@@ -69,9 +70,52 @@ class CookieViewerTest {
     void everyDefaultCookieHasAnIcon() throws Exception {
         newGame();
 
-        for (JButton button : find(JButton.class)) {
+        for (JButton button : cookieButtons()) {
             assertNotNull(button.getIcon(), button.getName() + " has no icon");
         }
+    }
+
+    @Test
+    void powerUpsStartLockedUntilThePlayerCanAffordThem() throws Exception {
+        Game game = newGame();
+
+        assertFalse(powerUpButton(PowerUpType.EXTRA_BUTTER).isEnabled());
+        assertTrue(powerUpButton(PowerUpType.EXTRA_BUTTER).getText().contains("$30"));
+
+        game.getPlayer().addDollars(PowerUpType.EXTRA_BUTTER.getPrice() - 1);
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+
+        assertTrue(powerUpButton(PowerUpType.EXTRA_BUTTER).isEnabled());
+        assertFalse(powerUpButton(PowerUpType.DOUBLE_BAKE).isEnabled());
+    }
+
+    @Test
+    void buyingAPowerUpAppliesItToTheCookieInUse() throws Exception {
+        Game game = newGame();
+        game.getPlayer().addDollars(PowerUpType.EXTRA_BUTTER.getPrice() - 1);
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+
+        press(powerUpButton(PowerUpType.EXTRA_BUTTER));
+
+        assertEquals(List.of(PowerUpType.EXTRA_BUTTER), game.getCurrentCookie().getPowerUps());
+        assertTrue(button("Normal").getText().contains("$1 every click, +$1"));
+        assertTrue(find(JLabel.class).stream().anyMatch(l -> l.getText().equals("Normal: 1/3 used")));
+
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+        assertEquals(2, game.getPlayer().getDollars());
+    }
+
+    @Test
+    void powerUpButtonsTurnOffOnceTheCookieIsFull() throws Exception {
+        Game game = newGame();
+        game.getPlayer().addDollars(10 * PowerUpType.EXTRA_BUTTER.getPrice() - 1);
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+        for (int i = 0; i < Cookie.MAX_POWER_UPS; i++) {
+            press(powerUpButton(PowerUpType.EXTRA_BUTTER));
+        }
+
+        assertEquals(Cookie.MAX_POWER_UPS, game.getCurrentCookie().getPowerUps().size());
+        assertFalse(powerUpButton(PowerUpType.EXTRA_BUTTER).isEnabled());
     }
 
     @Test
@@ -201,7 +245,7 @@ class CookieViewerTest {
                 .contains("Oatmeal Raisin cookie wore out. Buy it again to keep using it"));
     }
 
-    // Turn off @Disabled to play by hand. The test keeps running until you close the window.
+    // Turn off @Disabled to play by hand
     @Disabled("Waits for a person to close the window")
     @Test
     void playByHand() throws Exception {
@@ -216,6 +260,16 @@ class CookieViewerTest {
 
     private static JButton button(String name) {
         return find(JButton.class).stream().filter(b -> name.equals(b.getName())).findFirst().orElseThrow();
+    }
+
+    private static JButton powerUpButton(PowerUpType powerUp) {
+        return button(CookieViewerWindow.POWER_UP_BUTTON_PREFIX + powerUp.name());
+    }
+
+    private static List<JButton> cookieButtons() {
+        return find(JButton.class).stream()
+                .filter(b -> !b.getName().startsWith(CookieViewerWindow.POWER_UP_BUTTON_PREFIX))
+                .toList();
     }
 
     private static void press(JButton button) throws Exception {
