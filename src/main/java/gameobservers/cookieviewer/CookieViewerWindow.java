@@ -2,14 +2,12 @@ package gameobservers.cookieviewer;
 
 import cookieclicker.engine.Game;
 import cookieclicker.model.Cookie;
-import cookieclicker.model.Player;
 
 import javax.swing.*;
 import java.awt.*;
 import java.net.URL;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 class CookieViewerWindow {
@@ -60,55 +58,63 @@ class CookieViewerWindow {
         frame.add(jarPanel, BorderLayout.EAST);
         frame.add(logScroll, BorderLayout.SOUTH);
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
-        frame.setSize(680, 560);
+        frame.setSize(760, 600);
         frame.setLocationRelativeTo(null);
 
-        Player player = game.getPlayer();
-        render(player.getDollars(), player.getCurrentCookie(), player.getOwnedCookies());
+        render(game.getPlayer().getDollars());
         frame.setVisible(true);
     }
 
-    void show(int dollars, Cookie current, List<Cookie> owned, String message) {
-        render(dollars, current, owned);
+    void show(int dollars, String message) {
+        render(dollars);
         log.append(message + "\n");
         log.setCaretPosition(log.getDocument().getLength());
     }
 
     private void jarButtonPressed(Cookie cookie) {
-        if (game.getPlayer().owns(cookie)) {
+        if (cookie.isOwned()) {
             game.selectCookie(cookie);
         } else {
             game.buyCookie(cookie);
         }
     }
 
-    private void render(int dollars, Cookie current, List<Cookie> owned) {
+    private void render(int dollars) {
         dollarsLabel.setText("Dollars: " + dollars);
 
+        Cookie current = game.getCurrentCookie();
         clickButton.setEnabled(current != null);
         clickButton.setText(current == null ? "No cookies" : current.getName());
         clickButton.setIcon(current == null ? null : clickIcons.get(current));
 
         jarButtons.forEach((cookie, button) -> {
-            boolean isOwned = owned.contains(cookie);
             boolean canAfford = dollars >= cookie.getPrice();
-            button.setText(jarText(cookie, cookie == current, isOwned, canAfford));
-            button.setEnabled(isOwned || canAfford);
+            button.setText(jarText(cookie, canAfford));
+            button.setEnabled(cookie.isOwned() || canAfford);
         });
     }
 
-    private static String jarText(Cookie cookie, boolean isCurrent, boolean isOwned, boolean canAfford) {
+    private static String jarText(Cookie cookie, boolean canAfford) {
         String status;
-        if (isCurrent) {
+        if (cookie.isActive()) {
             status = "In use";
-        } else if (isOwned) {
+        } else if (cookie.isOwned()) {
             status = "Click to use";
         } else if (canAfford) {
             status = "Buy for $" + cookie.getPrice();
         } else {
             status = "Locked: $" + cookie.getPrice();
         }
-        return "<html>" + cookie.getName() + "<br>" + status + "</html>";
+        String wear;
+        if (!cookie.hasClickLimit()) {
+            wear = "Never wears out";
+        } else if (cookie.isOwned()) {
+            wear = cookie.getClicksLeft() + " clicks left";
+        } else {
+            wear = "Lasts " + cookie.getMaxClicks() + " clicks";
+        }
+        return "<html><b>" + cookie.getName() + "</b><br>" + status
+                + "<br><small>" + cookie.describeEarnings() + "<br>" + wear + "</small></html>";
     }
 
     // "Chocolate Chip" loads /icons/chocolate-chip.png. A cookie with no image just gets text.

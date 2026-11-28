@@ -63,11 +63,14 @@ class GameBuilderTest {
     void addingAnObserverMakesAnObservableGameThatNotifiesIt() {
         List<String> messages = new ArrayList<>();
         IGameObserver recorder = messages::add;
-        Game game = new Game.GameBuilder().withObserver(recorder).build();
+        Game game = new Game.GameBuilder()
+                .withCookie(new Cookie("Normal", new NormalCookieStrategy()))
+                .withObserver(recorder)
+                .build();
 
         assertInstanceOf(ObservableGame.class, game);
-        game.clickCookie(new Cookie("Normal", new NormalCookieStrategy()));
-        assertEquals(List.of("Clicked Normal cookie", "Dollars: 1"), messages);
+        game.clickCurrentCookie();
+        assertEquals(List.of("Clicked Normal cookie (+$1)", "Dollars: 1"), messages);
     }
 
     @Test
@@ -76,8 +79,11 @@ class GameBuilderTest {
         List<String> messages = new ArrayList<>();
         bus.attach(messages::add);
 
-        new Game.GameBuilder().withEventBus(bus).build()
-                .clickCookie(new Cookie("Normal", new NormalCookieStrategy()));
+        new Game.GameBuilder()
+                .withCookie(new Cookie("Normal", new NormalCookieStrategy()))
+                .withEventBus(bus)
+                .build()
+                .clickCurrentCookie();
 
         assertEquals(2, messages.size());
     }

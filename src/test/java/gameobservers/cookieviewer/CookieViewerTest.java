@@ -110,7 +110,7 @@ class CookieViewerTest {
 
         assertEquals(1, game.getPlayer().getDollars());
         assertEquals("Dollars: 1", find(JLabel.class).getFirst().getText());
-        assertEquals("Clicked Normal cookie\nDollars: 1\n", find(JTextArea.class).getFirst().getText());
+        assertEquals("Clicked Normal cookie (+$1)\nDollars: 1\n", find(JTextArea.class).getFirst().getText());
     }
 
     @Test
@@ -164,7 +164,41 @@ class CookieViewerTest {
         press(button("Normal"));
 
         assertEquals("Normal", button(CookieViewerWindow.CLICK_BUTTON_NAME).getText());
-        assertEquals("Normal", game.getPlayer().getCurrentCookie().getName());
+        assertEquals("Normal", game.getCurrentCookie().getName());
+    }
+
+    @Test
+    void jarShowsHowLongEachCookieLasts() throws Exception {
+        Game game = newGame();
+        game.getPlayer().addDollars(24);
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+
+        assertTrue(button("Normal").getText().contains("Never wears out"));
+        assertTrue(button("Oatmeal Raisin").getText().contains("Lasts 100 clicks"));
+
+        press(button("Oatmeal Raisin"));
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+
+        assertTrue(button("Oatmeal Raisin").getText().contains("99 clicks left"));
+    }
+
+    @Test
+    void aWornOutCookieGoesBackToTheJarAndNormalTakesOver() throws Exception {
+        Game game = newGame();
+        game.getPlayer().addDollars(25);
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+        press(button("Oatmeal Raisin"));
+        for (int i = 0; i < 99; i++) {
+            game.clickCurrentCookie();
+        }
+
+        press(button(CookieViewerWindow.CLICK_BUTTON_NAME));
+
+        assertFalse(game.getCookies().get(1).isOwned());
+        assertEquals("Normal", button(CookieViewerWindow.CLICK_BUTTON_NAME).getText());
+        assertTrue(button("Oatmeal Raisin").getText().contains("Buy for $25"));
+        assertTrue(find(JTextArea.class).getFirst().getText()
+                .contains("Oatmeal Raisin cookie wore out. Buy it again to keep using it"));
     }
 
     // Turn off @Disabled to play by hand. The test keeps running until you close the window.

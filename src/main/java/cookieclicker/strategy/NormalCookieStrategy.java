@@ -1,14 +1,18 @@
 package cookieclicker.strategy;
 
-import cookieclicker.model.Player;
-
+// Steady: the same amount every click.
 public class NormalCookieStrategy implements CookieStrategy {
 
     private static final int DOLLARS = 1;
 
     @Override
-    public void onClick(Player player) {
-        player.addDollars(DOLLARS);
+    public int dollarsFor(Click click) {
+        return DOLLARS;
+    }
+
+    @Override
+    public String describe() {
+        return "$" + DOLLARS + " every click";
     }
 
 }

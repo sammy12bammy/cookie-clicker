@@ -39,6 +39,13 @@ class ObservableGameTest {
         EventBus.getInstance().detachAll();
     }
 
+    // Cookies can only be clicked through a jar, so this puts the cookie in a new game, where it starts
+    // active, and clicks it. Every game shares the event bus, so observers attached earlier still hear it.
+    private void click(Cookie cookie) {
+        game = new ObservableGame(new Player(), EventBus.getInstance(), List.of(cookie));
+        game.clickCurrentCookie();
+    }
+
     @Test
     void eventBusIsASingleton() {
         assertSame(EventBus.getInstance(), EventBus.getInstance());
@@ -47,23 +54,23 @@ class ObservableGameTest {
     @Test
     void gamesShareTheSameBus() {
         game.attach(recorder);
-        new ObservableGame(new Player()).clickCookie(new Cookie("Normal", new NormalCookieStrategy()));
+        click(new Cookie("Normal", new NormalCookieStrategy()));
 
-        assertEquals(List.of("Clicked Normal cookie", "Dollars: 1"), messages);
+        assertEquals(List.of("Clicked Normal cookie (+$1)", "Dollars: 1"), messages);
     }
 
     @Test
     void attachedObserverHearsAboutClicksAndDollarChanges() {
         game.attach(recorder);
-        game.clickCookie(new Cookie("Normal", new NormalCookieStrategy()));
+        click(new Cookie("Normal", new NormalCookieStrategy()));
 
-        assertEquals(List.of("Clicked Normal cookie", "Dollars: 1"), messages);
+        assertEquals(List.of("Clicked Normal cookie (+$1)", "Dollars: 1"), messages);
     }
 
     @Test
     void observerOnlyReceivesEventTypesItAskedFor() {
         game.attach(recorder, List.of(EventType.DOLLARS_CHANGED));
-        game.clickCookie(new Cookie("Chip", new ChocolateChipCookieStrategy()));
+        click(new Cookie("Chip", new ChocolateChipCookieStrategy(TestCookies.noChunks())));
 
         assertEquals(List.of("Dollars: "+ DOLLARS_AFTER_CHOCOLATE_CHIP), messages);
     }
@@ -72,7 +79,7 @@ class ObservableGameTest {
     void detachedObserverHearsNothing() {
         game.attach(recorder);
         game.detach(recorder);
-        game.clickCookie(new Cookie("Normal", new NormalCookieStrategy()));
+        click(new Cookie("Normal", new NormalCookieStrategy()));
 
         assertTrue(messages.isEmpty());
     }
@@ -81,7 +88,7 @@ class ObservableGameTest {
     void observerSubscribedToTypeAndAllIsNotifiedOnce() {
         game.attach(recorder);
         game.attach(recorder, List.of(EventType.COOKIE_CLICKED));
-        game.clickCookie(new Cookie("Sugar", new SugarCookieStrategy()));
+        click(new Cookie("Sugar", new SugarCookieStrategy()));
 
         // only started with one click, pretty self-explanatory
         assertEquals(1, messages.stream().filter(m -> m.startsWith("Clicked")).count());
@@ -89,9 +96,9 @@ class ObservableGameTest {
 
     @Test
     void sugarCookieAddsItsDollars() {
-        game.clickCookie(new Cookie("Sugar", new SugarCookieStrategy()));
+        click(new Cookie("Sugar", new SugarCookieStrategy()));
 
-        final int DOLLARS_AFTER_SUGAR = 8;
+        final int DOLLARS_AFTER_SUGAR = 16;
         assertEquals(DOLLARS_AFTER_SUGAR, game.getPlayerView().getDollars());
     }
 
@@ -99,8 +106,8 @@ class ObservableGameTest {
     void changingStrategyIsAnnouncedAndTakesEffect(){
         Cookie cookie = new Cookie("Shape-shifter", new NormalCookieStrategy());
         game.attach(recorder, List.of(EventType.STRATEGY_CHANGED));
-        game.changeStrategy(cookie, new ChocolateChipCookieStrategy());
-        game.clickCookie(cookie);
+        game.changeStrategy(cookie, new ChocolateChipCookieStrategy(TestCookies.noChunks()));
+        click(cookie);
 
         assertEquals(List.of("Shape-shifter cookie now uses ChocolateChipCookieStrategy"), messages);
         assertEquals(DOLLARS_AFTER_CHOCOLATE_CHIP, game.getPlayerView().getDollars());

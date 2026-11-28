@@ -20,9 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+// The game's side of the jar: one active cookie at a time, buying, switching and wearing out.
 class CookieJarTest {
 
     private static final int OATMEAL_PRICE = 25;
+    private static final int OATMEAL_MAX_CLICKS = 3;
     private static final int CHIP_PRICE = 100;
 
     private Player player;
@@ -36,7 +38,7 @@ class CookieJarTest {
         EventBus.getInstance().detachAll();
         player = new Player();
         normal = new Cookie("Normal", new NormalCookieStrategy());
-        oatmeal = new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy(), OATMEAL_PRICE);
+        oatmeal = new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy(), OATMEAL_PRICE, OATMEAL_MAX_CLICKS);
         chip = new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy(), CHIP_PRICE);
         game = new Game(player, List.of(normal, oatmeal, chip));
     }
@@ -46,44 +48,48 @@ class CookieJarTest {
         EventBus.getInstance().detachAll();
     }
 
+    private void wearOut(Game target) {
+        for (int i = 0; i < OATMEAL_MAX_CLICKS; i++) {
+            target.clickCurrentCookie();
+        }
+    }
+
     @Test
     void gameStartsWithOnlyTheFirstCookie() {
-        assertEquals(List.of(normal), player.getOwnedCookies());
-        assertSame(normal, player.getCurrentCookie());
+        assertEquals(List.of(normal), game.getOwnedCookies());
+        assertSame(normal, game.getCurrentCookie());
         assertEquals(0, player.getDollars());
     }
 
     @Test
-    void aPlayerWhoAlreadyOwnsCookiesKeepsThem() {
-        Player returning = new Player();
-        returning.addCookie(oatmeal);
-        returning.setCurrentCookie(oatmeal);
+    void cookiesThatAreAlreadyOwnedKeepTheirStates() {
+        player.addDollars(OATMEAL_PRICE);
+        game.buyCookie(oatmeal);
 
-        new Game(returning, List.of(normal, oatmeal));
+        Game resumed = new Game(player, List.of(normal, oatmeal));
 
-        assertEquals(List.of(oatmeal), returning.getOwnedCookies());
-        assertSame(oatmeal, returning.getCurrentCookie());
+        assertEquals(List.of(normal, oatmeal), resumed.getOwnedCookies());
+        assertSame(oatmeal, resumed.getCurrentCookie());
     }
 
     @Test
-    void gameWithAnEmptyJarLeavesThePlayerWithNoCookie() {
-        Player empty = new Player();
-
-        new Game(empty);
+    void gameWithAnEmptyJarHasNoCookie() {
+        Game empty = new Game(new Player());
 
         assertTrue(empty.getOwnedCookies().isEmpty());
         assertNull(empty.getCurrentCookie());
     }
 
     @Test
-    void buyingSpendsDollarsAddsTheCookieAndMakesItCurrent() {
+    void buyingSpendsDollarsAndMakesTheNewCookieTheOnlyActiveOne() {
         player.addDollars(OATMEAL_PRICE + 1);
 
         assertTrue(game.buyCookie(oatmeal));
 
         assertEquals(1, player.getDollars());
-        assertEquals(List.of(normal, oatmeal), player.getOwnedCookies());
-        assertSame(oatmeal, player.getCurrentCookie());
+        assertEquals(List.of(normal, oatmeal), game.getOwnedCookies());
+        assertSame(oatmeal, game.getCurrentCookie());
+        assertFalse(normal.isActive());
     }
 
     @Test
@@ -101,8 +107,8 @@ class CookieJarTest {
         assertFalse(game.buyCookie(oatmeal));
 
         assertEquals(OATMEAL_PRICE - 1, player.getDollars());
-        assertEquals(List.of(normal), player.getOwnedCookies());
-        assertSame(normal, player.getCurrentCookie());
+        assertEquals(List.of(normal), game.getOwnedCookies());
+        assertSame(normal, game.getCurrentCookie());
     }
 
     @Test
@@ -112,8 +118,8 @@ class CookieJarTest {
         assertTrue(game.buyCookie(chip));
 
         assertEquals(0, player.getDollars());
-        assertEquals(List.of(normal, chip), player.getOwnedCookies());
-        assertSame(chip, player.getCurrentCookie());
+        assertEquals(List.of(normal, chip), game.getOwnedCookies());
+        assertSame(chip, game.getCurrentCookie());
     }
 
     @Test
@@ -124,52 +130,49 @@ class CookieJarTest {
         assertFalse(game.buyCookie(oatmeal));
 
         assertEquals(OATMEAL_PRICE, player.getDollars());
-        assertEquals(List.of(normal, oatmeal), player.getOwnedCookies());
+        assertEquals(List.of(normal, oatmeal), game.getOwnedCookies());
     }
 
     @Test
-    void anOwnedCookieCannotBeBoughtAgain() {
+    void aCookieFromOutsideTheJarCannotBeBoughtOrSelected() {
         player.addDollars(OATMEAL_PRICE);
+        Cookie stranger = new Cookie("Stranger", new NormalCookieStrategy(), 1);
 
-        assertFalse(game.buyCookie(normal));
+        assertFalse(game.buyCookie(stranger));
+        assertFalse(game.selectCookie(stranger));
 
         assertEquals(OATMEAL_PRICE, player.getDollars());
     }
 
     @Test
-    void aCookieFromOutsideTheJarCannotBeBought() {
-        player.addDollars(OATMEAL_PRICE);
-
-        assertFalse(game.buyCookie(new Cookie("Stranger", new NormalCookieStrategy(), 1)));
-
-        assertEquals(OATMEAL_PRICE, player.getDollars());
-    }
-
-    @Test
-    void selectingAnOwnedCookieMakesItCurrent() {
+    void selectingAnOwnedCookieMakesItTheOnlyActiveOne() {
         player.addDollars(OATMEAL_PRICE);
         game.buyCookie(oatmeal);
 
         assertTrue(game.selectCookie(normal));
 
-        assertSame(normal, player.getCurrentCookie());
+        assertSame(normal, game.getCurrentCookie());
+        assertFalse(oatmeal.isActive());
+        assertTrue(oatmeal.isOwned());
+    }
+
+    @Test
+    void selectingTheCurrentCookieChangesNothing() {
+        assertTrue(game.selectCookie(normal));
+
+        assertSame(normal, game.getCurrentCookie());
     }
 
     @Test
     void selectingACookieThePlayerDoesNotOwnChangesNothing() {
         assertFalse(game.selectCookie(oatmeal));
 
-        assertSame(normal, player.getCurrentCookie());
-    }
-
-    @Test
-    void playerRefusesACurrentCookieItDoesNotOwn() {
-        assertThrows(IllegalArgumentException.class, () -> player.setCurrentCookie(oatmeal));
+        assertSame(normal, game.getCurrentCookie());
     }
 
     @Test
     void ownedCookiesCannotBeChangedFromOutside() {
-        assertThrows(UnsupportedOperationException.class, () -> player.getOwnedCookies().add(oatmeal));
+        assertThrows(UnsupportedOperationException.class, () -> game.getOwnedCookies().add(oatmeal));
     }
 
     @Test
@@ -187,10 +190,42 @@ class CookieJarTest {
     }
 
     @Test
+    void clickingACookieThatIsNotActiveDoesNothing() {
+        assertFalse(game.clickCookie(oatmeal));
+
+        assertEquals(0, player.getDollars());
+    }
+
+    @Test
     void clickingWithNoCurrentCookieIsAnError() {
         Game empty = new Game(new Player());
 
         assertThrows(IllegalStateException.class, empty::clickCurrentCookie);
+    }
+
+    @Test
+    void whenTheCurrentCookieWearsOutThePlayerFallsBackToTheFirstCookie() {
+        player.addDollars(OATMEAL_PRICE);
+        game.buyCookie(oatmeal);
+
+        wearOut(game);
+
+        assertFalse(oatmeal.isOwned());
+        assertEquals(List.of(normal), game.getOwnedCookies());
+        assertSame(normal, game.getCurrentCookie());
+    }
+
+    @Test
+    void aWornOutCookieCanBeBoughtAgain() {
+        player.addDollars(OATMEAL_PRICE);
+        game.buyCookie(oatmeal);
+        wearOut(game);
+        player.addDollars(OATMEAL_PRICE);
+
+        assertTrue(game.buyCookie(oatmeal));
+
+        assertSame(oatmeal, game.getCurrentCookie());
+        assertEquals(OATMEAL_MAX_CLICKS, oatmeal.getClicksLeft());
     }
 
     @Test
@@ -204,15 +239,23 @@ class CookieJarTest {
     }
 
     @Test
-    void eachDefaultCookieEarnsMoreThanTheOneBefore() {
-        List<Integer> earned = new ArrayList<>();
-        for (Cookie cookie : new Game.GameBuilder().withDefaultCookies().build().getCookies()) {
-            Player clicker = new Player();
-            cookie.doAction(clicker);
-            earned.add(clicker.getDollars());
-        }
+    void betterDefaultCookiesLastLongerButNormalNeverWearsOut() {
+        Game built = new Game.GameBuilder().withDefaultCookies().build();
 
-        assertEquals(List.of(1, 2, 4, 8), earned);
+        assertEquals(List.of(Cookie.UNLIMITED, 100, 150, 200),
+                built.getCookies().stream().map(Cookie::getMaxClicks).toList());
+    }
+
+    @Test
+    void eachDefaultCookieHasItsOwnClickRule() {
+        Game built = new Game.GameBuilder().withDefaultCookies().build();
+
+        assertEquals(List.of(
+                        "$1 every click",
+                        "$2, +$10 every 10th click",
+                        "$4, 20% chance of $20",
+                        "$16 for half its clicks, then $4"),
+                built.getCookies().stream().map(Cookie::describeEarnings).toList());
     }
 
     @Test
@@ -251,6 +294,37 @@ class CookieJarTest {
 
         observable.selectCookie(normal);
         assertEquals(List.of("Current cookie: Normal"), messages);
+    }
+
+    @Test
+    void wearingOutIsAnnounced() {
+        List<String> messages = new ArrayList<>();
+        ObservableGame observable = new ObservableGame(player, EventBus.getInstance(), List.of(normal, oatmeal));
+        player.addDollars(OATMEAL_PRICE);
+        observable.buyCookie(oatmeal);
+        for (int i = 0; i < OATMEAL_MAX_CLICKS - 1; i++) {
+            observable.clickCurrentCookie();
+        }
+        observable.attach(messages::add);
+
+        observable.clickCurrentCookie();
+
+        assertEquals(List.of(
+                "Clicked Oatmeal Raisin cookie (+$2)",
+                "Dollars: " + (OATMEAL_MAX_CLICKS * 2),
+                "Oatmeal Raisin cookie wore out. Buy it again to keep using it",
+                "Current cookie: Normal"), messages);
+    }
+
+    @Test
+    void ignoredClickIsNotAnnounced() {
+        List<String> messages = new ArrayList<>();
+        ObservableGame observable = new ObservableGame(player, EventBus.getInstance(), List.of(normal, oatmeal));
+        observable.attach(messages::add);
+
+        observable.clickCookie(oatmeal);
+
+        assertTrue(messages.isEmpty());
     }
 
 }

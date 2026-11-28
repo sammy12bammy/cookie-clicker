@@ -5,6 +5,4 @@ public interface IPlayerView {
 
     int getDollars();
 
-    int getBoostedClicksRemaining();
-
 }

@@ -26,11 +26,6 @@ public class Game {
     public Game(Player player, List<Cookie> cookies) {
         this.player = player;
         this.cookieJar = new CookieJar(cookies);
-        if (player.getOwnedCookies().isEmpty() && !cookies.isEmpty()) {
-            Cookie firstCookie = cookies.getFirst();   // the game starts with this one for free
-            player.addCookie(firstCookie);
-            player.setCurrentCookie(firstCookie);
-        }
     }
 
     public Player getPlayer() {
@@ -41,12 +36,22 @@ public class Game {
         return cookieJar.getCookies();
     }
 
-    public void clickCookie(Cookie cookie) {
-        cookie.doAction(player);
+    // Ownership lives in each cookie's state, so the jar works these out rather than storing them.
+    public List<Cookie> getOwnedCookies() {
+        return cookieJar.getOwnedCookies();
+    }
+
+    public Cookie getCurrentCookie() {
+        return cookieJar.getCurrentCookie();
+    }
+
+    // Returns false when the cookie is not in the jar or is not the active cookie.
+    public boolean clickCookie(Cookie cookie) {
+        return cookieJar.click(cookie, player);
     }
 
     public void clickCurrentCookie() {
-        Cookie current = player.getCurrentCookie();
+        Cookie current = getCurrentCookie();
         if (current == null) {
             throw new IllegalStateException("The player has no current cookie");
         }
@@ -56,22 +61,12 @@ public class Game {
     // Any cookie in the jar can be bought once the player has enough dollars for it. Returns false and
     // changes nothing when they cannot afford it or already own it. The new cookie becomes the current one.
     public boolean buyCookie(Cookie cookie) {
-        if (!cookieJar.contains(cookie) || player.owns(cookie) || player.getDollars() < cookie.getPrice()) {
-            return false;
-        }
-        player.subtractDollars(cookie.getPrice());
-        player.addCookie(cookie);
-        player.setCurrentCookie(cookie);
-        return true;
+        return cookieJar.buy(cookie, player);
     }
 
     // Returns false and changes nothing when the player does not own the cookie.
     public boolean selectCookie(Cookie cookie) {
-        if (!player.owns(cookie)) {
-            return false;
-        }
-        player.setCurrentCookie(cookie);
-        return true;
+        return cookieJar.select(cookie);
     }
 
     public void changeStrategy(Cookie cookie, CookieStrategy strategy) {
@@ -83,6 +78,10 @@ public class Game {
         private static final int OATMEAL_RAISIN_PRICE = 25;
         private static final int CHOCOLATE_CHIP_PRICE = 100;
         private static final int SUGAR_PRICE = 500;
+
+        private static final int OATMEAL_RAISIN_MAX_CLICKS = 100;
+        private static final int CHOCOLATE_CHIP_MAX_CLICKS = 150;
+        private static final int SUGAR_MAX_CLICKS = 200;
 
         private Player player;
         private final List<Cookie> cookies = new ArrayList<>();
@@ -103,9 +102,11 @@ public class Game {
 
         public GameBuilder withDefaultCookies() {
             return withCookie(new Cookie("Normal", new NormalCookieStrategy()))
-                    .withCookie(new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy(), OATMEAL_RAISIN_PRICE))
-                    .withCookie(new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy(), CHOCOLATE_CHIP_PRICE))
-                    .withCookie(new Cookie("Sugar", new SugarCookieStrategy(), SUGAR_PRICE));
+                    .withCookie(new Cookie("Oatmeal Raisin", new OatmealRaisinCookieStrategy(),
+                            OATMEAL_RAISIN_PRICE, OATMEAL_RAISIN_MAX_CLICKS))
+                    .withCookie(new Cookie("Chocolate Chip", new ChocolateChipCookieStrategy(),
+                            CHOCOLATE_CHIP_PRICE, CHOCOLATE_CHIP_MAX_CLICKS))
+                    .withCookie(new Cookie("Sugar", new SugarCookieStrategy(), SUGAR_PRICE, SUGAR_MAX_CLICKS));
         }
 
         public GameBuilder observable() {

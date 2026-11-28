@@ -54,20 +54,28 @@ public class ObservableGame extends Game implements IGameSubject, IPlayerSubject
     }
 
     @Override
-    public void clickCookie(Cookie cookie) {
+    public boolean clickCookie(Cookie cookie) {
         int dollarsBefore = getPlayer().getDollars();
-        int boostBefore = getPlayer().getBoostedClicksRemaining();
+        boolean wasOwned = cookie.isOwned();
 
-        super.clickCookie(cookie);
+        if (!super.clickCookie(cookie)) {
+            return false;
+        }
 
-        eventBus.postEvent(EventType.COOKIE_CLICKED, "Clicked " + cookie.getName() + " cookie");
-        if (getPlayer().getDollars() != dollarsBefore) {
+        int earned = getPlayer().getDollars() - dollarsBefore;
+        eventBus.postEvent(EventType.COOKIE_CLICKED, "Clicked " + cookie.getName() + " cookie (+$" + earned + ")");
+        if (earned != 0) {
             eventBus.postEvent(EventType.DOLLARS_CHANGED, "Dollars: " + getPlayer().getDollars());
         }
-        if (getPlayer().getBoostedClicksRemaining() != boostBefore) {
-            eventBus.postEvent(EventType.BOOST_CHANGED,
-                    "Double dollars for " + getPlayer().getBoostedClicksRemaining() + " more clicks");
+        if (wasOwned && !cookie.isOwned()) {
+            eventBus.postEvent(EventType.COOKIE_WORN_OUT,
+                    cookie.getName() + " cookie wore out. Buy it again to keep using it");
+            Cookie current = getCurrentCookie();
+            if (current != null) {
+                eventBus.postEvent(EventType.CURRENT_COOKIE_CHANGED, "Current cookie: " + current.getName());
+            }
         }
+        return true;
     }
 
     @Override
@@ -83,7 +91,7 @@ public class ObservableGame extends Game implements IGameSubject, IPlayerSubject
 
     @Override
     public boolean selectCookie(Cookie cookie) {
-        Cookie before = getPlayer().getCurrentCookie();
+        Cookie before = getCurrentCookie();
         boolean selected = super.selectCookie(cookie);
         if (selected && cookie != before) {
             eventBus.postEvent(EventType.CURRENT_COOKIE_CHANGED, "Current cookie: " + cookie.getName());

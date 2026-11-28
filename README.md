@@ -10,14 +10,15 @@
 A Cookie Clicker style incremental game. The player starts with a Normal cookie and clicks it to earn
 dollars, then spends those dollars on better cookies from the cookie jar. A cookie unlocks as soon as the
 player has enough dollars for it. Only one cookie is in use at a time, and the player can switch between
-any cookies they own.
+any cookies they own. Every cookie except Normal wears out after a set number of clicks and goes back to
+the jar, where it has to be bought again. When the cookie in use wears out, the player switches back to Normal.
 
-| Cookie | Price | Dollars per click |
-|---|---:|---:|
-| Normal | Free | 1 |
-| Oatmeal Raisin | $25 | 2 |
-| Chocolate Chip | $100 | 4 |
-| Sugar | $500 | 8 |
+| Cookie | Price | Click rule | Average per click | Wears out after |
+|---|---:|---|---:|---:|
+| Normal | Free | **Steady:** $1 every click | $1 | Never |
+| Oatmeal Raisin | $25 | **Slow burn:** $2, plus $10 extra on every 10th click | $3 | 100 clicks |
+| Chocolate Chip | $100 | **Lucky chunk:** $4, with a 20% chance of $20 instead | $7.20 | 150 clicks |
+| Sugar | $500 | **Sugar rush:** $16 for the first half of its clicks, then $4 | $10 | 200 clicks |
 
 ## Assumptions
 
@@ -34,11 +35,12 @@ These are guesses made while setting up the project. Change any that are wrong.
 
 ## Design Patterns (rubric: at least 3, with where and how)
 
-Five patterns are in the code today.
+Six patterns are in the code today.
 
 | Pattern | Where | Role |
 |---|---|---|
-| Strategy | `strategy/`, used by `model/Cookie` | What a click does |
+| Strategy | `strategy/`, used by `model/Cookie` | What a click earns |
+| State | `model/CookieState` and its states, used by `model/Cookie` | What a cookie can do right now |
 | Observer | `observer/`, fired from `engine/ObservableGame` | How the UI learns about changes |
 | Singleton | `observer/EventBus` | One shared event bus |
 | Builder | `engine/Game.GameBuilder` | Assembling a configured game |
@@ -46,14 +48,34 @@ Five patterns are in the code today.
 
 ### Strategy
 
-* **Where:** `CookieStrategy` is the interface, with `NormalCookieStrategy`, `ChocolateChipCookieStrategy`, `OatmealRaisinCookieStrategy` and `SugarCookieStrategy`. `Cookie` holds one.
-* **How:** `Cookie.doAction(player)` calls `strategy.onClick(player)` and knows nothing about the concrete class. Normal adds $1, Oatmeal Raisin adds $2, Chocolate Chip adds $4, and Sugar adds $8.
-* **Why:** a new kind of cookie is a new strategy class, with no change to `Cookie`. The strategy is passed in through the constructor, and `Cookie.setStrategy` swaps it while the game runs.
+* **Where:** `CookieStrategy` is the interface, with `NormalCookieStrategy`, `OatmealRaisinCookieStrategy`, `ChocolateChipCookieStrategy` and `SugarCookieStrategy`. `Cookie` holds one.
+* **How:** the interface has two methods. `dollarsFor(Click)` works out what one click earns, and `describe()` explains the rule for the cookie jar. `Click` tells the strategy which click this is for the cookie and how many clicks the cookie lasts. `Cookie.earn(player)` asks the strategy for the amount and adds it to the player, knowing nothing about the concrete class. Each strategy is a different rule, not just a different number:
+  * **Steady** (Normal) always pays $1.
+  * **Slow burn** (Oatmeal Raisin) counts clicks and pays a bonus on every 10th one.
+  * **Lucky chunk** (Chocolate Chip) rolls a `Random`, which is passed in so tests can fix the roll.
+  * **Sugar rush** (Sugar) looks at how far through its life the cookie is and pays less once it is halfway worn out.
+* **Why:** a new click rule is a new strategy class, with no change to `Cookie`, `Game` or the UI. The strategy is passed in through the constructor, and `Game.changeStrategy` swaps it while the game runs. Strategies return an amount rather than paying the player themselves, so a decorator can wrap any strategy and change what it returns, for example an upgrade that doubles a cookie's earnings.
+
+### State
+
+* **Where:** `CookieState` is the interface, with `UnboughtState`, `BoughtState` and `ActiveState`, all in the `model` package. `Cookie` is the context: it creates one of each state, keeps the current one, and hands every event to it. `CookieJar` is the only class that sends those events.
+* **How:** the interface has one method per event: `buy`, `select`, `deselect` and `click`. Each state handles the events that make sense for it and ignores the rest by returning `false`, so there are no `if` checks on ownership in `Game` or the UI.
+
+  | Event | Unbought | Bought | Active |
+  |---|---|---|---|
+  | `buy` | Pays the price, resets the clicks, goes to Active | Ignored | Ignored |
+  | `select` | Ignored | Goes to Active | Ignored |
+  | `deselect` | Ignored | Ignored | Goes to Bought |
+  | `click` | Ignored | Ignored | Earns through the strategy and counts the click. On the last allowed click it goes back to Unbought |
+
+  Each cookie counts its own clicks, the way the gumball machine counts its gumballs, and its limit is set in its constructor (`Cookie.UNLIMITED` for Normal). Switching cookies keeps the count, and buying again resets it. `CookieJar` makes sure only one cookie is Active, and when the Active one wears out it selects the first cookie again.
+* **Why:** the states replace scattered checks on whether a cookie is owned or in use, and the player's owned and current cookies are worked out from the states, so there is only one record to keep right. The events and the methods the states use to change a cookie (`goToActiveState()`, `recordClick()` and so on) are package-private, so code outside the `model` package cannot skip the state machine or end up with two active cookies. A new rule, such as a stale stage before a cookie wears out, is a new state class wired into `Cookie`.
+* **State vs Strategy:** they have the same structure but different jobs. The strategy is chosen once and decides how much a click earns. The state changes as the cookie is bought, used and worn out, and decides whether a click happens at all.
 
 ### Observer
 
 * **Where:** `IGameObserver` (observer) and `IGameSubject` (subject), with `EventBus` keeping the observer lists. `ObservableGame` extends `Game` and posts the events.
-* **How:** after a click, `ObservableGame` posts `COOKIE_CLICKED`, `DOLLARS_CHANGED` and `BOOST_CHANGED`. A strategy swap posts `STRATEGY_CHANGED`. Buying a cookie posts `COOKIE_PURCHASED`, `DOLLARS_CHANGED` and `CURRENT_COOKIE_CHANGED`, and choosing a different cookie posts `CURRENT_COOKIE_CHANGED`. Observers can subscribe to chosen event types or to `ALL`. They receive a status message and read the current state through the read-only `IPlayerView`.
+* **How:** after a click on the active cookie, `ObservableGame` posts `COOKIE_CLICKED` (with what the click earned) and `DOLLARS_CHANGED`, and a click the cookie's state ignores posts nothing. If that click wears the cookie out, it also posts `COOKIE_WORN_OUT` and `CURRENT_COOKIE_CHANGED`. A strategy swap posts `STRATEGY_CHANGED`. Buying a cookie posts `COOKIE_PURCHASED`, `DOLLARS_CHANGED` and `CURRENT_COOKIE_CHANGED`, and choosing a different cookie posts `CURRENT_COOKIE_CHANGED`. Observers can subscribe to chosen event types or to `ALL`. They receive a status message. A read-only observer can read the player through `IPlayerView`. The Swing window receives the `Game` instead, because its buttons need to buy, select and click cookies; it can still only change cookies through `Game`, which goes through the jar.
 * **Why:** the game logic never imports the UI. A Swing view, a logger or a test recorder all attach the same way. The design follows the observer setup from homework 8.
 
 ### Singleton
