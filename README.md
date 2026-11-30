@@ -3,7 +3,9 @@
     Names: Lizze Ruff, Sam Balent
     Java Version: 25
     Build Tool: Gradle (wrapper included, 9.7.1)
-    Test Coverage Screenshot: <paste here>
+    Test Coverage Screenshot: 
+<img width="921" height="271" alt="Screenshot 2026-11-30 at 8 52 41 AM" src="https://github.com/user-attachments/assets/93d85a55-c222-47a2-8c50-5287b88e0537" />
+
 
 ## Overview
 
@@ -37,11 +39,10 @@ These are guesses made while setting up the project. Change any that are wrong.
 1. **Java 25** with a Gradle toolchain, matching the earlier homework (`hw8-stack-attack`).
 2. **Swing** for the UI (no extra dependency), kept behind interfaces so the game logic can run headless in tests.
 3. **No persistence** in the first iteration. Saving and loading is a stretch goal.
-4. **Time is injected** (a tick source or clock abstraction), so production can be tested without waiting.
-5. **Currency is whole or fractional cookies**: `TBD` (`double` vs `BigDecimal`).
-6. **Balance numbers** are placeholders. Each cookie's price and click limit live in `CookieType`; what a click earns lives in that cookie's strategy class. Power-up prices and effects live in `PowerUpType`, and the cap is `Cookie.MAX_POWER_UPS`.
-7. **Logging** uses SLF4J/Logback, as in earlier homeworks.
-8. Libraries carried over from Polymorphia (`GameObserverSPI`, `freetts`) are present but **commented out** in `build.gradle`. They are only needed if we reuse the observer SPI or add speech.
+4. **Currency is whole or fractional cookies**: `TBD` (`double` vs `BigDecimal`).
+5. **Balance numbers** are placeholders. Each cookie's price and click limit live in `CookieType`; what a click earns lives in that cookie's strategy class. Power-up prices and effects live in `PowerUpType`, and the cap is `Cookie.MAX_POWER_UPS`.
+6. **Logging** uses SLF4J/Logback, as in earlier homeworks.
+7. Libraries carried over from Polymorphia (`GameObserverSPI`, `freetts`) are present but **commented out** in `build.gradle`. They are only needed if we reuse the observer SPI or add speech.
 
 ## Design Patterns (rubric: at least 3, with where and how)
 
